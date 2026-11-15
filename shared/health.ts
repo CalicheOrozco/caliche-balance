@@ -596,7 +596,40 @@ export type HealthDayDto = { date: string; sleep: SleepSummary | null; symptoms:
  * from the current one. Bump it whenever scripts/build-health-shortcut.ts changes what it sends.
  * Copies from before versions existed send none.
  */
-export const HEALTH_SHORTCUT_VERSION = 16;
+export const HEALTH_SHORTCUT_VERSION = 17;
+
+// ---- What the Shortcut sends ---------------------------------------------------------------
+
+/** What the person can turn on or off in Settings: every metric, symptoms (all together) and sleep. */
+export type HealthPart = HealthMetric | "symptoms" | "sleep";
+export const HEALTH_PARTS: HealthPart[] = [...HEALTH_METRICS, "symptoms", "sleep"];
+
+export const healthPartsSchema = z.object({
+  exclude: z.array(z.enum(HEALTH_PARTS as [HealthPart, ...HealthPart[]])).max(HEALTH_PARTS.length),
+});
+
+/**
+ * What the Shortcut reads before it starts, from /api/apple-health/parts: the parts that are on,
+ * between commas (",steps,sleep,"), so each "If text contains ,steps," matches only its own name.
+ */
+export const partsLine = (exclude: readonly string[]) => `,${HEALTH_PARTS.filter((p) => !exclude.includes(p)).join(",")},`;
+
+/** The part a field of a send belongs to: "steps__value" and "steps_date" to steps, every symptom to symptoms. */
+function partOfField(key: string): HealthPart | null {
+  const name = key.split("__")[0]!.replace(/_date$/, "");
+  if (name.startsWith("symptom_")) return "symptoms";
+  return (HEALTH_PARTS as string[]).includes(name) ? (name as HealthPart) : null;
+}
+
+/** A send without the parts that are off, so an older copy of the Shortcut cannot save them either. */
+export function withoutParts(body: unknown, exclude: readonly string[]): unknown {
+  if (!exclude.length || body === null || typeof body !== "object" || Array.isArray(body)) return body;
+  const keep = (o: object) => Object.fromEntries(Object.entries(o).filter(([key]) => !exclude.includes(partOfField(key) ?? "")));
+  const days = (body as { days?: unknown }).days;
+  return Array.isArray(days)
+    ? { ...body, days: days.map((d: unknown) => (d !== null && typeof d === "object" && !Array.isArray(d) ? keep(d) : d)) }
+    : keep(body);
+}
 
 /** A problem with one field of a run, with what the Shortcut sent for it. */
 export interface HealthProblem {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AppleHealthStatus } from "./health.ts";
+import type { AppleHealthStatus, HealthPart } from "./health.ts";
 
 /** Request contracts shared by the API (validation) and the web app (forms). */
 
@@ -205,6 +205,8 @@ export interface UserDto {
   streakReward: StreakReward | null;
   /** Null until the person makes a key for the Apple Health Shortcut. */
   appleHealth: AppleHealthStatus | null;
+  /** Parts of Apple Health the Shortcut leaves out. */
+  healthExclude: HealthPart[];
   notifications: NotificationPrefs;
 }
 

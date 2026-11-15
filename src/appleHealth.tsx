@@ -4,11 +4,23 @@ import { FiAlertCircle, FiCheck, FiChevronDown, FiChevronRight, FiCopy, FiDownlo
 import { Link } from "react-router";
 import { healthTargets, type PersonFacts } from "../shared/healthReference.ts";
 import { type SleepPart, type SleepScore, sleepScoreOf } from "../shared/sleepScore.ts";
-import { type AppleHealthStatus, type HealthDayDto, HEALTH_METRICS, type SleepSegment, type SleepSummary, HEALTH_SHORTCUT_VERSION, type HealthMetric, healthAverages } from "../shared/health.ts";
+import {
+  type AppleHealthStatus,
+  type HealthDayDto,
+  HEALTH_METRIC_SPECS,
+  HEALTH_METRICS,
+  HEALTH_PARTS,
+  type HealthPart,
+  type SleepSegment,
+  type SleepSummary,
+  HEALTH_SHORTCUT_VERSION,
+  type HealthMetric,
+  healthAverages,
+} from "../shared/health.ts";
 import type { UserDto } from "../shared/schemas.ts";
 import { api } from "./api.ts";
 import { type MessageKey, useI18n } from "./i18n.tsx";
-import { Button, Card, Modal, Progress, Rings, useFormat } from "./ui.tsx";
+import { Button, Card, Modal, Progress, Rings, Switch, useFormat } from "./ui.tsx";
 
 /** The signed Shortcut built by scripts/build-health-shortcut.py. */
 const SHORTCUT_FILE = "/shortcuts/caliche-salud.shortcut";
@@ -97,6 +109,60 @@ function LastRun({ attempt }: { attempt: NonNullable<AppleHealthStatus["lastAtte
   );
 }
 
+const PART_GROUPS: { title: MessageKey; parts: HealthPart[] }[] = [
+  ...(["activity", "energy", "heart", "body"] as const).map((g) => ({
+    title: `ahGroup.${g}` as MessageKey,
+    parts: HEALTH_METRICS.filter((m) => HEALTH_METRIC_SPECS[m].group === g),
+  })),
+  { title: "ahPartsOther", parts: ["sleep", "symptoms"] },
+];
+
+/** Which parts of Apple Health the Shortcut reads and sends; it asks the server on every run. */
+function HealthParts({ user }: { user: UserDto }) {
+  const { t, tf } = useI18n();
+  const queryClient = useQueryClient();
+  const [exclude, setExclude] = useState<HealthPart[]>(user.healthExclude);
+  const save = useMutation({
+    mutationFn: api.saveHealthParts,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["me"] }),
+  });
+  const set = (next: HealthPart[]) => {
+    setExclude(next);
+    save.mutate(next);
+  };
+  const on = HEALTH_PARTS.length - exclude.length;
+  const label = (p: HealthPart) => t((p === "sleep" || p === "symptoms" ? `ahPart.${p}` : `ahMetric.${p}`) as MessageKey);
+  return (
+    <details className="group mt-4">
+      <summary className="flex cursor-pointer list-none items-center gap-1 text-sm font-bold text-brand-text [&::-webkit-details-marker]:hidden">
+        {t("ahPartsTitle")} <span className="font-semibold text-muted">· {tf("ahPartsCount", { n: on, total: HEALTH_PARTS.length })}</span>
+        <FiChevronDown className="transition group-open:rotate-180" aria-hidden />
+      </summary>
+      <p className="mt-2 text-xs text-muted">{t("ahPartsHint")}</p>
+      {exclude.length > 0 && (
+        <Button variant="secondary" className="mt-2 w-full" onClick={() => set([])}>
+          {t("ahPartsAll")}
+        </Button>
+      )}
+      {PART_GROUPS.map((g) => (
+        <div key={g.title} className="mt-3">
+          <p className="text-xs font-extrabold tracking-wide text-muted uppercase">{t(g.title)}</p>
+          {g.parts.map((p) => (
+            <Switch
+              key={p}
+              label={label(p)}
+              checked={!exclude.includes(p)}
+              // At least one part stays on, or the Shortcut would have nothing to send.
+              disabled={on === 1 && !exclude.includes(p)}
+              onChange={(checked) => set(checked ? exclude.filter((x) => x !== p) : [...exclude, p])}
+            />
+          ))}
+        </div>
+      ))}
+    </details>
+  );
+}
+
 export function AppleHealthCard({ user }: { user: UserDto }) {
   const { t, tf } = useI18n();
   const f = useFormat();
@@ -181,6 +247,8 @@ export function AppleHealthCard({ user }: { user: UserDto }) {
           </>
         )}
       </div>
+
+      {status && <HealthParts user={user} />}
 
       <p className="mt-4 text-sm font-semibold">{t("ahQuickTitle")}</p>
       {steps(["ahQuick1", "ahQuick2", "ahQuick3", "ahQuickLarge", "ahQuick4"])}

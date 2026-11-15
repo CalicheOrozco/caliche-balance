@@ -3,7 +3,7 @@ import type { DietDto, DietPrefs, PlanDto, PlanInput, RecipeDto, RecipeInput } f
 import type { FoodEntryDto, FoodEntryInput } from "../shared/food.ts";
 import type { LabStudyDto, LabStudyInput } from "../shared/labs.ts";
 import type { Achievements } from "../shared/achievements.ts";
-import type { AppleHealthStatus, HealthDayDto } from "../shared/health.ts";
+import type { AppleHealthStatus, HealthDayDto, HealthPart } from "../shared/health.ts";
 import type { RewardKind } from "../shared/schemas.ts";
 import type { GoalsInput, MeasurementDto, NotificationPrefs, MeasurementInput, ProfileInput, UserDto, ZeppStatusDto } from "../shared/schemas.ts";
 
@@ -52,6 +52,7 @@ export const api = {
   measurements: () => call<MeasurementDto[]>("GET", "/measurements?limit=1000"),
   createHealthKey: () => call<{ key: string; status: AppleHealthStatus }>("POST", "/me/apple-health/key"),
   removeHealthKey: () => call<void>("DELETE", "/me/apple-health/key"),
+  saveHealthParts: (exclude: HealthPart[]) => call<void>("PUT", "/me/apple-health/parts", { exclude }),
   healthDays: (days = 90) => call<HealthDayDto[]>("GET", `/me/apple-health/days?days=${days}`),
   saveStreakReward: (reward: { text: string; kind: RewardKind; amount: string; unit: "kg" | "lb" }) => call<UserDto>("PUT", "/me/streak-reward", reward),
   removeStreakReward: () => call<UserDto>("DELETE", "/me/streak-reward"),

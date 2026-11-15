@@ -1,4 +1,4 @@
-import express, { type Request, type RequestHandler } from "express";
+import express, { type Request, type RequestHandler, type Response } from "express";
 import { z } from "zod";
 import { localDay } from "../shared/achievements.ts";
 import {
@@ -7,8 +7,11 @@ import {
   type HealthAttempt,
   type HealthDayDto,
   type HealthMetric,
+  healthPartsSchema,
+  partsLine,
   readHealthSend,
   shortcutVersionOf,
+  withoutParts,
 } from "../shared/health.ts";
 import { DEFAULT_TIME_ZONE } from "./achievementCheck.ts";
 import type { PushSender } from "./push.ts";
@@ -86,20 +89,52 @@ export function appleHealthRoutes({ collections, withUser, push }: Context) {
     }),
   );
 
+  // Which parts of Apple Health the Shortcut leaves out; it asks before every run.
+  router.put(
+    "/me/apple-health/parts",
+    withUser(),
+    asyncRoute(async (req, res) => {
+      const { exclude } = healthPartsSchema.parse(req.body);
+      await collections().users.updateOne({ _id: req.user!._id }, { $set: { healthExclude: [...new Set(exclude)] } });
+      res.status(204).end();
+    }),
+  );
+
+  /** The owner of the key the Shortcut sends, or null after answering 401 (or 429 after too many wrong keys). */
+  async function keyOwner(req: Request, res: Response): Promise<UserDoc | null> {
+    const c = collections();
+    const limitKey = `apple-health:${clientIp(req)}`;
+    const limited = await peekRateLimit(c, limitKey, BAD_KEY_LIMIT);
+    if (limited?.limited) {
+      sendRateLimited(res, limited);
+      return null;
+    }
+    const key = bearer(req);
+    const user = key?.startsWith(KEY_PREFIX) ? await c.users.findOne({ "appleHealth.keyHash": hashSecret(key) }) : null;
+    if (!user) {
+      await hitRateLimit(c, limitKey, BAD_KEY_LIMIT, BAD_KEY_WINDOW_MS);
+      res.status(401).json({ error: "invalid-health-key" });
+    }
+    return user;
+  }
+
+  // What the Shortcut reads first: the parts that are on, as ",steps,sleep,".
+  router.get(
+    "/apple-health/parts",
+    asyncRoute(async (req, res) => {
+      const user = await keyOwner(req, res);
+      if (!user) return;
+      res.type("text/plain").send(partsLine(user.healthExclude ?? []));
+    }),
+  );
+
   // What the Shortcut calls: the person's key as a bearer token, and one day (or several) of totals.
   router.post(
     "/apple-health/ingest",
     asyncRoute(async (req, res) => {
       const c = collections();
-      const limitKey = `apple-health:${clientIp(req)}`;
-      const limited = await peekRateLimit(c, limitKey, BAD_KEY_LIMIT);
-      if (limited?.limited) return sendRateLimited(res, limited);
-      const key = bearer(req);
-      const user = key?.startsWith(KEY_PREFIX) ? await c.users.findOne({ "appleHealth.keyHash": hashSecret(key) }) : null;
-      if (!user) {
-        await hitRateLimit(c, limitKey, BAD_KEY_LIMIT, BAD_KEY_WINDOW_MS);
-        return res.status(401).json({ error: "invalid-health-key" });
-      }
+      const user = await keyOwner(req, res);
+      if (!user) return;
       // Every run is recorded, failed ones too, so Settings can show which Shortcut ran and why it failed.
       const now = new Date();
       const version = shortcutVersionOf(req.body);
@@ -110,7 +145,8 @@ export function appleHealthRoutes({ collections, withUser, push }: Context) {
           { _id: user._id },
           { $set: { "appleHealth.lastAttempt": { ...attempt, at: now, version, received }, ...(attempt.ok ? { "appleHealth.lastSyncAt": now } : {}) } },
         );
-      const { days, problems } = readHealthSend(req.body);
+      // Parts that are off are dropped even when an older copy of the Shortcut still sends them.
+      const { days, problems } = readHealthSend(withoutParts(req.body, user.healthExclude ?? []));
       if (days.length === 0) {
         await record({ ok: false, saved: [], problems });
         return res.status(400).json({ error: "invalid", fields: problems });

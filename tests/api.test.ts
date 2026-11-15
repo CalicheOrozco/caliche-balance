@@ -4,7 +4,7 @@ import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../server/app.ts";
 import { collections, ensureIndexes } from "../server/db.ts";
-import { HEALTH_SHORTCUT_VERSION, type HealthDayDto } from "../shared/health.ts";
+import { HEALTH_PARTS, HEALTH_SHORTCUT_VERSION, type HealthDayDto } from "../shared/health.ts";
 
 let mongo: MongoMemoryServer;
 let client: MongoClient;
@@ -43,6 +43,7 @@ describe("Caliche Balance API", () => {
       goalHistory: [],
       streakReward: null,
       appleHealth: null,
+      healthExclude: [],
       notifications: { newWeighIn: true, zepp: true, goals: true, streak: true },
     });
     expect(register.body.recoveryCode).toMatch(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/);
@@ -184,6 +185,38 @@ describe("Caliche Balance API", () => {
     expect((await agent.delete("/api/me/apple-health/key")).status).toBe(204);
     expect((await shortcut(again.body.key, { steps: 1 })).status).toBe(401);
     expect((await agent.get("/api/me/apple-health/days?days=400")).body.length).toBeGreaterThan(366);
+  });
+
+  it("lets the person choose what the Shortcut reads and drops the rest", async () => {
+    const agent = request.agent(app);
+    await agent.post("/api/auth/register").send({ username: "partes", password: "contraseña-partes" });
+    const { key } = (await agent.post("/api/me/apple-health/key")).body;
+    const parts = () => request(app).get("/api/apple-health/parts").set("Authorization", `Bearer ${key}`);
+    const shortcut = (body: object) => request(app).post("/api/apple-health/ingest").set("Authorization", `Bearer ${key}`).send(body);
+
+    // Everything is on until the person turns something off.
+    expect((await parts()).text).toBe(`,${HEALTH_PARTS.join(",")},`);
+    expect((await agent.get("/api/me")).body.healthExclude).toEqual([]);
+
+    expect((await agent.put("/api/me/apple-health/parts").send({ exclude: ["steps", "sleep", "symptoms"] })).status).toBe(204);
+    expect((await agent.put("/api/me/apple-health/parts").send({ exclude: ["inventado"] })).status).toBe(400);
+    expect((await agent.get("/api/me")).body.healthExclude).toEqual(["steps", "sleep", "symptoms"]);
+    const line = (await parts()).text;
+    expect(line).not.toContain(",steps,");
+    expect(line).not.toContain(",sleep,");
+    expect(line).toContain(",distanceKm,");
+    expect((await request(app).get("/api/apple-health/parts").set("Authorization", "Bearer cbh_inventada")).status).toBe(401);
+
+    // An older copy that still sends them: what is off is not saved, and the rest is.
+    const sent = await shortcut({ date: "2026-10-05", steps: 9000, steps_date: "2026-10-05", activeKcal: 400, symptom_fever: "Present", sleep: "" });
+    expect(sent.status).toBe(200);
+    expect(sent.body.saved).toMatchObject([{ date: "2026-10-05", steps: null, activeKcal: 400, symptoms: {} }]);
+    // A send with only parts that are off saves nothing.
+    expect((await shortcut({ date: "2026-10-06", steps: 9000 })).status).toBe(400);
+
+    // A new key keeps the choice.
+    await agent.post("/api/me/apple-health/key");
+    expect((await agent.get("/api/me")).body.healthExclude).toEqual(["steps", "sleep", "symptoms"]);
   });
 
   it("saves goals with the starting point from the latest reading", async () => {

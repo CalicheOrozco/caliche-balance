@@ -75,6 +75,7 @@ function toUserDto(user: UserDoc): UserDto {
     appleHealth: user.appleHealth
       ? toAppleHealthStatus(user.appleHealth)
       : null,
+    healthExclude: user.healthExclude ?? [],
     streakReward: user.streakReward ? toRewardDto(user.streakReward) : null,
     goals: {
       weight: g?.weight ? { ...g.weight, setAt: g.weight.setAt.toISOString(), reachedAt: g.weight.reachedAt?.toISOString() ?? null } : null,

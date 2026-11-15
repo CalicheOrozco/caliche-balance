@@ -155,6 +155,38 @@ function build(baseUrl: string, windows: Windows): Record<string, Plist> {
   // 0: the person's key, filled in by the import question when the Shortcut is added.
   const keyId = uuid();
   actions.push(action("is.workflow.actions.gettext", { UUID: keyId, WFTextActionText: text("") }));
+  const api = baseUrl.replace(/\/$/, "");
+  const authHeaders = {
+    WFSerializationType: "WFDictionaryFieldValue",
+    Value: {
+      WFDictionaryFieldValueItems: [{ WFItemType: 0, WFKey: text("Authorization"), WFValue: tokens(["Bearer ", output(keyId, "Text")]) }],
+    },
+  };
+
+  // Which parts the person turned on in Settings (",steps,sleep,"), read on every run, so changing
+  // them needs no new copy of the Shortcut. Parts that are off are never read from Health.
+  const partsFetch = uuid();
+  const partsId = uuid();
+  actions.push(
+    action("is.workflow.actions.downloadurl", { UUID: partsFetch, WFURL: text(`${api}/api/apple-health/parts`), WFHTTPMethod: "GET", ShowHeaders: true, WFHTTPHeaders: authHeaders }),
+    action("is.workflow.actions.gettext", { UUID: partsId, WFTextActionText: tokens([output(partsFetch, "Contents of URL")]) }),
+  );
+  /** Runs `body` only when the part is on: If the parts text contains ",<part>,". */
+  const ifPart = (part: string, body: () => void) => {
+    const group = uuid();
+    actions.push(
+      action("is.workflow.actions.conditional", {
+        UUID: uuid(),
+        GroupingIdentifier: group,
+        WFControlFlowMode: 0,
+        WFCondition: 99, // contains
+        WFConditionalActionString: `,${part},`,
+        WFInput: { Type: "Variable", Variable: attachment(output(partsId, "Text")) },
+      }),
+    );
+    body();
+    actions.push(action("is.workflow.actions.conditional", { UUID: uuid(), GroupingIdentifier: group, WFControlFlowMode: 2 }));
+  };
 
   /**
    * One line per item found: Repeat with Each, Get Details for each property, a Text line with them
@@ -203,40 +235,47 @@ function build(baseUrl: string, windows: Windows): Record<string, Plist> {
   // Metrics: the last week as "day|value|unit" lines, one per day (grouped by Health); readings
   // that still come one by one are averaged per day on the server.
   // Health gives the person's preferred unit; the server converts it and files each value on its day.
+  // A part that is off leaves its fields empty, which the server skips.
   for (const metric of HEALTH_METRICS) {
     const spec: HealthMetricSpec = HEALTH_METRIC_SPECS[metric];
-    if (isSourced(metric)) {
-      // Every sample with its source, never grouped (grouping adds the sources together); the
-      // server counts each hour once. Always as columns: hundreds of samples a day are too many for
-      // a Repeat.
-      const found = findHealth(spec.type, { window: [Math.min(spec.days ?? windows.metricDays, windows.metricDays), DAY], groupByDay: false });
+    ifPart(metric, () => {
+      if (isSourced(metric)) {
+        // Every sample with its source, never grouped (grouping adds the sources together); the
+        // server counts each hour once. Always as columns: hundreds of samples a day are too many
+        // for a Repeat.
+        const found = findHealth(spec.type, { window: [Math.min(spec.days ?? windows.metricDays, windows.metricDays), DAY], groupByDay: false });
+        actions.push(found.action);
+        columns(metric, found.id, ["Start Date", "End Date", "Value", "Unit", "Source"]);
+        return;
+      }
+      const found = findHealth(spec.type, { window: [Math.min(spec.days ?? windows.metricDays, windows.metricDays), DAY], groupByDay: spec.groupByDay ?? true });
       actions.push(found.action);
-      columns(metric, found.id, ["Start Date", "End Date", "Value", "Unit", "Source"]);
-      continue;
-    }
-    const found = findHealth(spec.type, { window: [Math.min(spec.days ?? windows.metricDays, windows.metricDays), DAY], groupByDay: spec.groupByDay ?? true });
-    actions.push(found.action);
-    read(metric, found.id, ["Start Date", "Value", "Unit"]);
+      read(metric, found.id, ["Start Date", "Value", "Unit"]);
+    });
   }
 
   // Symptoms logged in the last month, as "when|value" ("Mild", "Present"...).
-  for (const symptom of HEALTH_SYMPTOM_KEYS) {
-    const found = findHealth(HEALTH_SYMPTOMS[symptom], { window: [windows.symptomDays, DAY], groupByDay: false });
-    actions.push(found.action);
-    read(symptomField(symptom), found.id, ["Start Date", "Value"]);
-  }
+  ifPart("symptoms", () => {
+    for (const symptom of HEALTH_SYMPTOM_KEYS) {
+      const found = findHealth(HEALTH_SYMPTOMS[symptom], { window: [windows.symptomDays, DAY], groupByDay: false });
+      actions.push(found.action);
+      read(symptomField(symptom), found.id, ["Start Date", "Value"]);
+    }
+  });
 
   // Sleep: every sample of the last 3 days as "start|end|stage"; the server splits them into nights.
-  const sleep = findHealth("Sleep", { window: windows.sleep, groupByDay: false });
-  actions.push(sleep.action);
-  read("sleep", sleep.id, ["Start Date", "End Date", "Value"]);
+  ifPart("sleep", () => {
+    const sleep = findHealth("Sleep", { window: windows.sleep, groupByDay: false });
+    actions.push(sleep.action);
+    read("sleep", sleep.id, ["Start Date", "End Date", "Value"]);
+  });
   // Lets Settings tell this copy from an older one.
   field("shortcutVersion", text(String(HEALTH_SHORTCUT_VERSION)));
 
   actions.push(
     action("is.workflow.actions.downloadurl", {
       UUID: uuid(),
-      WFURL: text(`${baseUrl.replace(/\/$/, "")}/api/apple-health/ingest`),
+      WFURL: text(`${api}/api/apple-health/ingest`),
       WFHTTPMethod: "POST",
       ShowHeaders: true,
       WFHTTPHeaders: {

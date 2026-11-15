@@ -2,7 +2,7 @@ import { type Collection, type Db, MongoClient, type ObjectId } from "mongodb";
 import type { DietPrefs, Ingredient, PlanAuthor, PlanSlot } from "../shared/diet.ts";
 import type { FoodSource, Meal } from "../shared/food.ts";
 import type { LabResult } from "../shared/labs.ts";
-import type { HealthAttempt, HealthMetric, HealthSymptom, SleepSummary } from "../shared/health.ts";
+import type { HealthAttempt, HealthMetric, HealthPart, HealthSymptom, SleepSummary } from "../shared/health.ts";
 import type { BodyFatGoal, MaintainGoal, ProfileDto, RewardKind, WeightGoal } from "../shared/schemas.ts";
 
 export interface UserDoc {
@@ -27,6 +27,8 @@ export interface UserDoc {
   };
   /** Apple Health via the iOS Shortcut: only the hash of the person's key is kept. */
   appleHealth?: { keyHash: string; since: Date; lastSyncAt: Date | null; lastAttempt?: Omit<HealthAttempt, "at"> & { at: Date } };
+  /** Parts of Apple Health the Shortcut leaves out; kept apart from the key so a new key keeps them. */
+  healthExclude?: HealthPart[];
   /** IANA time zone the app last reported; days, weeks and streaks are counted in it. */
   timeZone?: string;
   /** Badge levels last seen by the server, to notice when one goes up; missing until the first check. */
