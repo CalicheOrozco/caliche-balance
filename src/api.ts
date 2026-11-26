@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { DietDto, DietPrefs, PlanDto, PlanInput, RecipeDto, RecipeInput } from "../shared/diet.ts";
 import type { FoodEntryDto, FoodEntryInput } from "../shared/food.ts";
-import type { GymDto, WorkoutDto, WorkoutInput } from "../shared/gym.ts";
+import type { ExerciseDto, ExerciseInput, GymDto, RoutineDto, RoutineInput, WorkoutDto, WorkoutInput } from "../shared/gym.ts";
 import type { LabStudyDto, LabStudyInput } from "../shared/labs.ts";
 import type { Achievements } from "../shared/achievements.ts";
 import type { AppleHealthStatus, HealthDayDto, HealthPart } from "../shared/health.ts";
@@ -81,7 +81,11 @@ export const api = {
   deletePlan: (id: string) => call<void>("DELETE", `/diet/plans/${id}`),
   chooseWeek: (week: string, planId: string, choices: Record<string, string>) => call<void>("PUT", `/diet/weeks/${week}`, { planId, choices }),
   gym: () => call<GymDto>("GET", "/gym"),
+  addExercise: (exercise: ExerciseInput) => call<ExerciseDto>("POST", "/gym/exercises", exercise),
+  updateExercise: (id: string, exercise: ExerciseInput) => call<ExerciseDto>("PUT", `/gym/exercises/${id}`, exercise),
   deleteExercise: (id: string) => call<void>("DELETE", `/gym/exercises/${id}`),
+  addRoutine: (routine: RoutineInput & { activate?: boolean }) => call<RoutineDto>("POST", "/gym/routines", routine),
+  updateRoutine: (id: string, routine: RoutineInput) => call<RoutineDto>("PUT", `/gym/routines/${id}`, routine),
   activateRoutine: (id: string) => call<void>("POST", `/gym/routines/${id}/activate`),
   archiveRoutine: (id: string) => call<void>("POST", `/gym/routines/${id}/archive`),
   deleteRoutine: (id: string) => call<void>("DELETE", `/gym/routines/${id}`),

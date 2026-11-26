@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from "react";
-import { FiCheck, FiChevronDown, FiChevronRight, FiClock, FiCopy, FiEdit2, FiExternalLink, FiHeart, FiInfo, FiPlus, FiTrash2, FiX } from "react-icons/fi";
+import { FiCheck, FiChevronDown, FiChevronRight, FiClock, FiCopy, FiEdit2, FiHeart, FiInfo, FiPlus, FiTrash2, FiX } from "react-icons/fi";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   type DietDto,
@@ -18,6 +18,7 @@ import {
 import { type Meal, mealAt, MEALS, type PortionItem } from "../../shared/food.ts";
 import { api } from "../api.ts";
 import { localIso } from "../foodData.ts";
+import { fromLinkRows, LinkList, type LinkRow, LinksEditor, toLinkRows } from "../links.tsx";
 import { type MessageKey, useI18n } from "../i18n.tsx";
 import { BackLink, Button, Callout, Card, Field, Modal, PageHeader, Progress, Segmented, TabPills, useFormat } from "../ui.tsx";
 
@@ -571,25 +572,7 @@ export function RecipePage() {
         </Button>
       </div>
 
-      {recipe.links.length > 0 && (
-        <div className="flex flex-col gap-2">
-          {recipe.links.map((link, i) => (
-            <a
-              key={i}
-              href={link.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex min-h-13 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-2 shadow-card"
-            >
-              <FiExternalLink size={18} className="shrink-0 text-brand-text" aria-hidden />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-[15px] font-bold">{link.label || hostOf(link.url)}</span>
-                {link.label && <span className="truncate text-xs font-semibold text-muted">{hostOf(link.url)}</span>}
-              </span>
-            </a>
-          ))}
-        </div>
-      )}
+      <LinkList links={recipe.links} />
 
       {plate.items.length > 0 && (
         <Section title={t("diet.portion.title")}>
@@ -646,15 +629,6 @@ export function RecipePage() {
   );
 }
 
-/** "calichef.com" from a link, to name it when it has no name. */
-function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
-}
-
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
@@ -686,7 +660,7 @@ function RecipeForm({ id, source, duplicate, onSaved }: { id?: string; source?: 
   const [title, setTitle] = useState(source ? (duplicate ? tf("diet.copyOf", { title: source.title }) : source.title) : "");
   const [emoji, setEmoji] = useState(source?.emoji ?? "");
   const [imageUrl, setImageUrl] = useState(source?.imageUrl ?? "");
-  const [links, setLinks] = useState<{ label: string; url: string }[]>(source?.links.map((l) => ({ label: l.label ?? "", url: l.url })) ?? []);
+  const [links, setLinks] = useState<LinkRow[]>(toLinkRows(source?.links ?? []));
   const [servings, setServings] = useState(text(source?.servings ?? 1));
   const [kcal, setKcal] = useState(text(source?.kcal));
   const [protein, setProtein] = useState(text(source?.proteinG));
@@ -715,7 +689,7 @@ function RecipeForm({ id, source, duplicate, onSaved }: { id?: string; source?: 
       title: title.trim(),
       emoji: emoji.trim() || null,
       imageUrl: imageUrl.trim() || null,
-      links: links.filter((l) => l.url.trim()).map((l) => ({ url: l.url.trim(), label: l.label.trim() || null })),
+      links: fromLinkRows(links),
       servings: num(servings) ?? 1,
       kcal: num(kcal) ?? 0,
       proteinG: num(protein),
@@ -753,39 +727,7 @@ function RecipeForm({ id, source, duplicate, onSaved }: { id?: string; source?: 
           </div>
         </div>
         <Field label={t("diet.form.imageUrl")} type="url" inputMode="url" placeholder="https://" help={t("diet.form.imageHint")} value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} />
-        <div className="flex flex-col gap-2">
-          <span className="text-[13px] font-bold text-ink-2">{t("diet.form.links")}</span>
-          <span className="text-xs text-muted">{t("diet.form.linksHint")}</span>
-          {links.map((link, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <input
-                aria-label={t("diet.form.linkLabel")}
-                placeholder="Calichef"
-                value={link.label}
-                maxLength={60}
-                onChange={(e) => setLinks(links.map((l, j) => (j === i ? { ...l, label: e.target.value } : l)))}
-                className="h-12 w-28 flex-none rounded-2xl border border-line bg-surface px-3 font-semibold text-ink outline-none focus:border-2 focus:border-brand"
-              />
-              <input
-                aria-label={t("diet.form.linkUrl")}
-                type="url"
-                inputMode="url"
-                placeholder="https://"
-                value={link.url}
-                onChange={(e) => setLinks(links.map((l, j) => (j === i ? { ...l, url: e.target.value } : l)))}
-                className="h-12 w-full min-w-0 rounded-2xl border border-line bg-surface px-3 font-semibold text-ink outline-none focus:border-2 focus:border-brand"
-              />
-              <button type="button" aria-label={t("diet.form.remove")} onClick={() => setLinks(links.filter((_, j) => j !== i))} className="flex h-10 w-10 shrink-0 items-center justify-center text-muted">
-                <FiX aria-hidden />
-              </button>
-            </div>
-          ))}
-          {links.length < 5 && (
-            <button type="button" onClick={() => setLinks([...links, { label: "", url: "" }])} className="flex min-h-10 items-center gap-1.5 self-start text-sm font-bold text-brand-text">
-              <FiPlus aria-hidden /> {t("diet.form.addLink")}
-            </button>
-          )}
-        </div>
+        <LinksEditor rows={links} onChange={setLinks} title={t("diet.form.links")} hint={t("diet.form.linksHint")} labelPlaceholder="Calichef" />
         <div className="grid grid-cols-2 gap-3">
           <Field label={t("diet.form.servings")} inputMode="decimal" value={servings} onChange={(e) => setServings(e.target.value)} required />
           <Field label={t("diet.form.kcal")} inputMode="decimal" value={kcal} onChange={(e) => setKcal(e.target.value)} required />

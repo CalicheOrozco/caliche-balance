@@ -32,6 +32,8 @@ const DietPage = lazy(() => import("./pages/Diet.tsx").then((m) => ({ default: m
 const ShoppingPage = lazy(() => import("./pages/Diet.tsx").then((m) => ({ default: m.ShoppingPage })));
 const GymPage = lazy(() => import("./pages/Gym.tsx").then((m) => ({ default: m.GymPage })));
 const ExercisePage = lazy(() => import("./pages/Gym.tsx").then((m) => ({ default: m.ExercisePage })));
+const ExerciseFormPage = lazy(() => import("./pages/Gym.tsx").then((m) => ({ default: m.ExerciseFormPage })));
+const RoutineFormPage = lazy(() => import("./pages/Gym.tsx").then((m) => ({ default: m.RoutineFormPage })));
 const PortionsPage = lazy(() => import("./pages/Diet.tsx").then((m) => ({ default: m.PortionsPage })));
 const RecipePage = lazy(() => import("./pages/Diet.tsx").then((m) => ({ default: m.RecipePage })));
 const RecipeFormPage = lazy(() => import("./pages/Diet.tsx").then((m) => ({ default: m.RecipeFormPage })));
@@ -241,6 +243,10 @@ function SignedIn({ user }: { user: UserDto }) {
               ["/comida/plan/:id/editar", <PlanFormPage />],
               ["/ejercicio", <GymPage />],
               ["/ejercicio/:id", <ExercisePage />],
+              ["/ejercicio/nuevo", <ExerciseFormPage />],
+              ["/ejercicio/:id/editar", <ExerciseFormPage />],
+              ["/ejercicio/rutina/nueva", <RoutineFormPage />],
+              ["/ejercicio/rutina/:id/editar", <RoutineFormPage />],
               ["/actividad/gym", <Navigate to="/ejercicio" replace />],
             ] as const
           ).map(([path, page]) => (

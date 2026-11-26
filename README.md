@@ -207,9 +207,9 @@ La lógica vive en `server/diet.ts`, compartida por la API (`/api/diet/...`) y e
 
 ## Gym
 
-**Gym** tiene su propio botón en la barra, junto a Comida. La rutina la arma Claude con el conector: le mandas fotos de tu gym y la guarda con los ejercicios que ese equipo permite.
+**Gym** tiene su propio botón en la barra, junto a Comida. La rutina la arma Claude con el conector: le mandas fotos de tu gym y la guarda con los ejercicios que ese equipo permite. También se arma a mano en la app: **Nueva rutina** y **Nuevo ejercicio**, y cada una se puede editar.
 
-- **Ejercicios** (`exercises`): nombre, tipo (fuerza, cardio o movilidad), músculos (el primero es el principal) y con ellos la zona del cuerpo, equipo, pasos, nota, su MET y hasta 5 enlaces; Claude siempre pone el de MuscleWiki, con el video y la explicación.
+- **Ejercicios** (`exercises`): nombre, tipo (fuerza, cardio o movilidad), músculos (el primero es el principal) y con ellos la zona del cuerpo, equipo, pasos, nota, su MET y hasta 5 enlaces; Claude siempre pone el de MuscleWiki, con el video y la explicación. Un enlace directo a un video (`.mp4`, `.webm`, `.mov`) se reproduce en la app (`src/links.tsx`, también en las recetas).
 - **Rutinas** (`routines`): de Claude, de tu entrenador o tuyas, con días de entrenamiento (con día de la semana opcional) y en cada uno los ejercicios con series, repeticiones, peso, minutos y descanso. Solo una está activa; las demás se archivan. Se ve **por día**, **por músculo** o **por zona** (tren superior, abdomen y espalda baja, tren inferior, cuerpo completo y cardio).
 - **Sesiones** (`workouts`): "Lo hice" en un día guarda lo que hiciste de verdad (series, reps, peso, minutos); Claude también las registra y las lee para subir peso o repeticiones.
 - **Calorías**: estimadas con MET × peso × horas (Compendium of Physical Activities), con el tiempo de cada ejercicio: sus minutos, o series de ~45 s más los descansos (`itemKcal` en `shared/gym.ts`). Son de referencia: el Apple Watch ya cuenta las calorías activas, así que no se suman al balance.

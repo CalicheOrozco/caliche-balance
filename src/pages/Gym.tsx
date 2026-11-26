@@ -1,15 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
-import { FiCheck, FiChevronDown, FiChevronRight, FiExternalLink, FiInfo, FiTrash2, FiX } from "react-icons/fi";
+import { type FormEvent, type ReactNode, useMemo, useState } from "react";
+import { FiCheck, FiChevronDown, FiChevronRight, FiEdit2, FiInfo, FiPlus, FiTrash2, FiX } from "react-icons/fi";
 import { Link, useNavigate, useParams } from "react-router";
 import {
   dayTotals,
+  DEFAULT_MET,
+  EXERCISE_KINDS,
   type ExerciseDto,
+  type ExerciseInput,
+  type ExerciseKind,
   type GymDto,
   itemKcal,
   itemMinutes,
   type Muscle,
   MUSCLES,
+  ROUTINE_AUTHORS,
+  type RoutineAuthor,
   type RoutineDay,
   type RoutineDto,
   type RoutineItem,
@@ -20,7 +26,8 @@ import {
 import { api } from "../api.ts";
 import { localIso } from "../foodData.ts";
 import { type MessageKey, useI18n } from "../i18n.tsx";
-import { Avatar, BackLink, Button, Callout, Card, Modal, PageHeader, Segmented, useFormat } from "../ui.tsx";
+import { fromLinkRows, LinkList, type LinkRow, LinksEditor, toLinkRows } from "../links.tsx";
+import { Avatar, BackLink, Button, Callout, Card, Field, Modal, PageHeader, Segmented, useFormat } from "../ui.tsx";
 
 /** A number as typed, with a comma or a dot; null when empty or not a number. */
 function parseNum(s: string): number | null {
@@ -115,6 +122,9 @@ export function GymPage() {
             <span className="text-xs font-semibold text-muted">{[t(`gym.author.${routine.author}`), routine.source].filter(Boolean).join(" · ")}</span>
             {routine.note && <p className="mt-1 text-sm font-medium text-ink-2">{routine.note}</p>}
             <div className="mt-2 flex gap-2">
+              <Link to={`/ejercicio/rutina/${routine.id}/editar`} className="flex min-h-10 items-center gap-1.5 rounded-full bg-surface-2 px-3.5 text-sm font-bold">
+                <FiEdit2 size={14} aria-hidden /> {t("gym.editRoutine")}
+              </Link>
               <button
                 type="button"
                 onClick={() => routineAction.mutate({ id: routine.id, action: "archive" })}
@@ -148,6 +158,15 @@ export function GymPage() {
           </Card>
         </>
       )}
+
+      <div className="grid grid-cols-2 gap-3">
+        <Link to="/ejercicio/rutina/nueva" className="flex min-h-12 items-center justify-center gap-1.5 rounded-2xl bg-brand px-3 text-[15px] font-extrabold text-brand-ink">
+          <FiPlus size={17} strokeWidth={2.6} aria-hidden /> {t("gym.newRoutine")}
+        </Link>
+        <Link to="/ejercicio/nuevo" className="flex min-h-12 items-center justify-center gap-1.5 rounded-2xl bg-surface-2 px-3 text-[15px] font-bold text-ink">
+          <FiPlus size={17} strokeWidth={2.6} aria-hidden /> {t("gym.newExercise")}
+        </Link>
+      </div>
 
       <Sessions workouts={gym.workouts} />
 
@@ -477,15 +496,6 @@ function LogModal({ routine, day, byId, bodyKg, onClose }: { routine: RoutineDto
 
 // ---- Exercise -----------------------------------------------------------------------------------
 
-/** "musclewiki.com" from a link, to name it when it has no name. */
-function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
-}
-
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
@@ -542,25 +552,7 @@ export function ExercisePage() {
         </div>
       </div>
 
-      {exercise.links.length > 0 && (
-        <div className="flex flex-col gap-2">
-          {exercise.links.map((link, i) => (
-            <a
-              key={i}
-              href={link.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex min-h-13 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-2 shadow-card"
-            >
-              <FiExternalLink size={18} className="shrink-0 text-brand-text" aria-hidden />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-[15px] font-bold">{link.label || hostOf(link.url)}</span>
-                {link.label && <span className="truncate text-xs font-semibold text-muted">{hostOf(link.url)}</span>}
-              </span>
-            </a>
-          ))}
-        </div>
-      )}
+      <LinkList links={exercise.links} />
 
       {(exercise.equipment || exercise.met != null) && (
         <Card className="flex flex-col gap-1">
@@ -608,14 +600,362 @@ export function ExercisePage() {
         </Callout>
       )}
 
-      <button
-        type="button"
-        disabled={remove.isPending}
-        onClick={() => confirm(t("gym.deleteExerciseConfirm")) && remove.mutate()}
-        className="flex min-h-11 items-center gap-1.5 self-center rounded-full px-4 text-sm font-bold text-bad-text"
+      <div className="flex flex-wrap justify-center gap-2">
+        <Link to={`/ejercicio/${exercise.id}/editar`} className="flex min-h-11 items-center gap-1.5 rounded-full bg-surface-2 px-4 text-sm font-bold">
+          <FiEdit2 size={14} aria-hidden /> {t("gym.edit")}
+        </Link>
+        <button
+          type="button"
+          disabled={remove.isPending}
+          onClick={() => confirm(t("gym.deleteExerciseConfirm")) && remove.mutate()}
+          className="flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-bold text-bad-text"
+        >
+          <FiTrash2 size={14} aria-hidden /> {t("gym.deleteExercise")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ---- Forms --------------------------------------------------------------------------------------
+
+const input = "h-12 w-full min-w-0 rounded-2xl border border-line bg-surface px-3 font-semibold text-ink outline-none focus:border-2 focus:border-brand";
+
+function TextArea({ label, value, onChange, rows = 2 }: { label: string; value: string; onChange: (v: string) => void; rows?: number }) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="text-[13px] font-bold text-ink-2">{label}</span>
+      <textarea
+        value={value}
+        rows={rows}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full rounded-2xl border border-line bg-surface px-4 py-3 font-semibold text-ink outline-none focus:border-2 focus:border-brand"
+      />
+    </label>
+  );
+}
+
+export function ExerciseFormPage() {
+  const { id } = useParams();
+  const gym = useGym().data;
+  if (id && !gym) return <p className="py-10 text-center text-muted">…</p>;
+  const exercise = id ? gym?.exercises.find((e) => e.id === id) : undefined;
+  return <ExerciseForm key={id ?? "new"} exercise={exercise} />;
+}
+
+function ExerciseForm({ exercise }: { exercise?: ExerciseDto }) {
+  const { t, tf, te } = useI18n();
+  const f = useFormat();
+  const navigate = useNavigate();
+  const refresh = useRefreshGym();
+  const [name, setName] = useState(exercise?.name ?? "");
+  const [emoji, setEmoji] = useState(exercise?.emoji ?? "");
+  const [kind, setKind] = useState<ExerciseKind>(exercise?.kind ?? "strength");
+  const [muscles, setMuscles] = useState<Muscle[]>(exercise?.muscles ?? []);
+  const [equipment, setEquipment] = useState(exercise?.equipment ?? "");
+  const [met, setMet] = useState(exercise?.met == null ? "" : String(exercise.met));
+  const [steps, setSteps] = useState<string[]>(exercise?.steps.length ? exercise.steps : [""]);
+  const [links, setLinks] = useState<LinkRow[]>(toLinkRows(exercise?.links ?? []));
+  const [note, setNote] = useState(exercise?.note ?? "");
+  const [problem, setProblem] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: (input: ExerciseInput) => (exercise ? api.updateExercise(exercise.id, input) : api.addExercise(input)),
+    onSuccess: async (saved) => {
+      await refresh();
+      navigate(`/ejercicio/${saved.id}`, { replace: true });
+    },
+    onError: (e) => setProblem(te(e)),
+  });
+  const toggle = (m: Muscle) => setMuscles(muscles.includes(m) ? muscles.filter((x) => x !== m) : muscles.length < 6 ? [...muscles, m] : muscles);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setProblem(null);
+    if (muscles.length === 0) return setProblem(t("gym.form.musclesNeeded"));
+    save.mutate({
+      name: name.trim(),
+      emoji: emoji.trim() || null,
+      kind,
+      muscles,
+      equipment: equipment.trim() || null,
+      met: parseNum(met),
+      steps: steps.map((s) => s.trim()).filter(Boolean),
+      links: fromLinkRows(links),
+      note: note.trim() || null,
+    });
+  };
+  return (
+    <div className="flex flex-col gap-3.5">
+      <BackLink to={exercise ? `/ejercicio/${exercise.id}` : "/ejercicio"} label={t("nav.exercise")} />
+      <h1 className="px-1 text-[28px] leading-8.5 font-extrabold tracking-[-0.02em]">{t(exercise ? "gym.form.editExerciseTitle" : "gym.form.newExerciseTitle")}</h1>
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <div className="flex items-end gap-3">
+          <ExerciseThumb exercise={{ emoji }} size={54} />
+          <div className="w-20">
+            <Field label={t("gym.form.emoji")} value={emoji} onChange={(e) => setEmoji(e.target.value)} maxLength={16} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <Field label={t("gym.form.name")} value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} />
+          </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[13px] font-bold text-ink-2">{t("gym.form.kind")}</span>
+          <Segmented label={t("gym.form.kind")} value={kind} onChange={setKind} options={EXERCISE_KINDS.map((k) => ({ value: k, label: t(`gym.kind.${k}`) }))} />
+        </div>
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] font-bold text-ink-2">{t("gym.form.muscles")}</span>
+          <span className="text-xs text-muted">{t("gym.form.musclesHint")}</span>
+          <div className="flex flex-wrap gap-2">
+            {MUSCLES.map((m) => {
+              const at = muscles.indexOf(m);
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={at >= 0}
+                  onClick={() => toggle(m)}
+                  className={`min-h-9 rounded-full px-3 text-sm font-bold ${at >= 0 ? "bg-brand text-brand-ink" : "bg-surface-2 text-ink-2"}`}
+                >
+                  {t(muscleKey(m))}
+                  {at === 0 && <span className="ml-1 text-[11px] font-extrabold opacity-80">· {t("gym.form.main")}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <Field label={t("gym.form.equipment")} placeholder={t("gym.form.equipmentPlaceholder")} value={equipment} onChange={(e) => setEquipment(e.target.value)} maxLength={80} />
+        <Field
+          label={t("gym.form.met")}
+          inputMode="decimal"
+          value={met}
+          onChange={(e) => setMet(e.target.value)}
+          help={tf("gym.form.metHint", { strength: f.number(DEFAULT_MET.strength), cardio: f.number(DEFAULT_MET.cardio), mobility: f.number(DEFAULT_MET.mobility) })}
+        />
+        <LinksEditor rows={links} onChange={setLinks} title={t("gym.form.links")} hint={t("gym.form.linksHint")} labelPlaceholder="MuscleWiki" />
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] font-bold text-ink-2">{t("gym.form.steps")}</span>
+          {steps.map((step, i) => (
+            <div key={i} className="flex items-start gap-2">
+              <span className="mt-3 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-sm font-extrabold text-brand-text">{i + 1}</span>
+              <textarea
+                aria-label={tf("gym.form.step", { n: i + 1 })}
+                rows={2}
+                value={step}
+                onChange={(e) => setSteps(steps.map((s, j) => (j === i ? e.target.value : s)))}
+                className="min-w-0 flex-1 rounded-2xl border border-line bg-surface px-3 py-2.5 font-medium text-ink outline-none focus:border-2 focus:border-brand"
+              />
+              <button type="button" aria-label={t("gym.form.remove")} onClick={() => setSteps(steps.filter((_, j) => j !== i))} className="mt-2 flex h-10 w-10 shrink-0 items-center justify-center text-muted">
+                <FiX aria-hidden />
+              </button>
+            </div>
+          ))}
+          <button type="button" onClick={() => setSteps([...steps, ""])} className="flex min-h-10 items-center gap-1.5 self-start text-sm font-bold text-brand-text">
+            <FiPlus aria-hidden /> {t("gym.form.addStep")}
+          </button>
+        </div>
+        <TextArea label={t("gym.form.note")} value={note} onChange={setNote} />
+        {problem && <p className="text-sm font-semibold text-bad-text">{problem}</p>}
+        <Button type="submit" disabled={save.isPending}>
+          {t("gym.form.saveExercise")}
+        </Button>
+      </form>
+    </div>
+  );
+}
+
+type ItemRow = { exerciseId: string; sets: string; reps: string; weight: string; minutes: string; rest: string; note: string };
+type DayRow = { id?: string; name: string; weekday: string; items: ItemRow[] };
+
+const toItemRow = (i: RoutineItem): ItemRow => {
+  const text = (n: number | null) => (n == null ? "" : String(n));
+  return { exerciseId: i.exerciseId, sets: text(i.sets), reps: i.reps ?? "", weight: text(i.weightKg), minutes: text(i.minutes), rest: text(i.restSec), note: i.note ?? "" };
+};
+
+export function RoutineFormPage() {
+  const { id } = useParams();
+  const gym = useGym().data;
+  if (!gym) return <p className="py-10 text-center text-muted">…</p>;
+  const routine = id ? gym.routines.find((r) => r.id === id) : undefined;
+  return <RoutineForm key={id ?? "new"} gym={gym} routine={routine} />;
+}
+
+function RoutineForm({ gym, routine }: { gym: GymDto; routine?: RoutineDto }) {
+  const { t, tf, te } = useI18n();
+  const navigate = useNavigate();
+  const refresh = useRefreshGym();
+  const weekday = useWeekday();
+  const [name, setName] = useState(routine?.name ?? "");
+  const [author, setAuthor] = useState<RoutineAuthor>(routine?.author ?? "me");
+  const [source, setSource] = useState(routine?.source ?? "");
+  const [note, setNote] = useState(routine?.note ?? "");
+  const [activate, setActivate] = useState(!routine);
+  const [days, setDays] = useState<DayRow[]>(
+    routine
+      ? routine.days.map((d) => ({ id: d.id, name: d.name, weekday: d.weekday ? String(d.weekday) : "", items: d.items.map(toItemRow) }))
+      : [{ name: tf("gym.form.dayNumber", { n: 1 }), weekday: "", items: [] }],
+  );
+  const [problem, setProblem] = useState<string | null>(null);
+  const byId = useMemo(() => new Map(gym.exercises.map((e) => [e.id, e])), [gym.exercises]);
+  const save = useMutation({
+    mutationFn: () => {
+      const int = (s: string) => (parseNum(s) === null ? null : Math.round(parseNum(s)!));
+      const input = {
+        name: name.trim(),
+        author,
+        source: source.trim() || null,
+        note: note.trim() || null,
+        days: days
+          .filter((d) => d.name.trim())
+          .map((d) => ({
+            id: d.id,
+            name: d.name.trim(),
+            weekday: d.weekday ? Number(d.weekday) : null,
+            items: d.items.map((i) => ({
+              exerciseId: i.exerciseId,
+              sets: int(i.sets),
+              reps: i.reps.trim() || null,
+              weightKg: parseNum(i.weight),
+              minutes: parseNum(i.minutes),
+              restSec: int(i.rest),
+              note: i.note.trim() || null,
+            })),
+          })),
+      };
+      return routine ? api.updateRoutine(routine.id, input) : api.addRoutine({ ...input, activate });
+    },
+    onSuccess: async () => {
+      await refresh();
+      navigate("/ejercicio", { replace: true });
+    },
+    onError: (e) => setProblem(te(e)),
+  });
+  const setDay = (i: number, patch: Partial<DayRow>) => setDays(days.map((d, j) => (j === i ? { ...d, ...patch } : d)));
+  const setItem = (di: number, ii: number, patch: Partial<ItemRow>) =>
+    setDay(di, { items: days[di]!.items.map((it, j) => (j === ii ? { ...it, ...patch } : it)) });
+  const small = "h-11 w-full min-w-0 rounded-xl border border-line bg-surface px-2 text-center font-semibold text-ink outline-none focus:border-2 focus:border-brand";
+
+  return (
+    <div className="flex flex-col gap-3.5">
+      <BackLink to="/ejercicio" label={t("nav.exercise")} />
+      <h1 className="px-1 text-[28px] leading-8.5 font-extrabold tracking-[-0.02em]">{t(routine ? "gym.form.editRoutineTitle" : "gym.form.newRoutineTitle")}</h1>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          setProblem(null);
+          save.mutate();
+        }}
+        className="flex flex-col gap-4"
       >
-        <FiTrash2 size={14} aria-hidden /> {t("gym.deleteExercise")}
-      </button>
+        <Field label={t("gym.form.routineName")} value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} />
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[13px] font-bold text-ink-2">{t("gym.form.author")}</span>
+          <Segmented label={t("gym.form.author")} value={author} onChange={setAuthor} options={ROUTINE_AUTHORS.map((a) => ({ value: a, label: t(`gym.author.${a}`) }))} />
+        </div>
+        <Field label={t("gym.form.source")} value={source} onChange={(e) => setSource(e.target.value)} maxLength={80} />
+        <TextArea label={t("gym.form.note")} value={note} onChange={setNote} />
+
+        <span className="text-[13px] font-bold text-ink-2">{t("gym.form.days")}</span>
+        {gym.exercises.length === 0 && (
+          <Callout icon={FiInfo} tone="brand">
+            {t("gym.form.needExercises")}{" "}
+            <Link to="/ejercicio/nuevo" className="font-extrabold underline">
+              {t("gym.newExercise")}
+            </Link>
+          </Callout>
+        )}
+        {days.map((day, di) => (
+          <Card key={di} className="flex flex-col gap-3">
+            <div className="flex items-end gap-2">
+              <div className="min-w-0 flex-1">
+                <Field label={t("gym.form.dayName")} placeholder={t("gym.form.dayNamePlaceholder")} value={day.name} onChange={(e) => setDay(di, { name: e.target.value })} maxLength={60} />
+              </div>
+              <button type="button" aria-label={t("gym.form.removeDay")} onClick={() => setDays(days.filter((_, j) => j !== di))} className="flex h-13 w-10 shrink-0 items-center justify-center text-muted">
+                <FiTrash2 aria-hidden />
+              </button>
+            </div>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-bold text-ink-2">{t("gym.form.weekday")}</span>
+              <select value={day.weekday} onChange={(e) => setDay(di, { weekday: e.target.value })} className={input}>
+                <option value="">{t("gym.form.anyDay")}</option>
+                {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                  <option key={n} value={n} className="first-letter:uppercase">
+                    {weekday(n)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {day.items.map((item, ii) => {
+              const exercise = byId.get(item.exerciseId);
+              return (
+                <div key={ii} className="flex flex-col gap-2 rounded-2xl bg-surface-2 p-3">
+                  <div className="flex items-center gap-2">
+                    <ExerciseThumb exercise={exercise} size={32} />
+                    <span className="min-w-0 flex-1 truncate text-sm font-bold">{exercise?.name ?? "?"}</span>
+                    <button
+                      type="button"
+                      aria-label={t("gym.form.remove")}
+                      onClick={() => setDay(di, { items: day.items.filter((_, j) => j !== ii) })}
+                      className="flex h-9 w-9 items-center justify-center text-muted"
+                    >
+                      <FiX aria-hidden />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {(
+                      [
+                        ["sets", "gym.form.sets", "numeric"],
+                        ["reps", "gym.form.reps", "text"],
+                        ["weight", "gym.form.weight", "decimal"],
+                        ["minutes", "gym.form.minutes", "decimal"],
+                        ["rest", "gym.form.rest", "numeric"],
+                      ] as const
+                    ).map(([key, label, mode]) => (
+                      <label key={key} className="flex flex-col gap-0.5">
+                        <span className="truncate text-[11px] font-bold text-muted">{t(label)}</span>
+                        <input inputMode={mode} value={item[key]} onChange={(e) => setItem(di, ii, { [key]: e.target.value })} className={small} />
+                      </label>
+                    ))}
+                  </div>
+                  <input aria-label={t("gym.form.itemNote")} placeholder={t("gym.form.itemNote")} value={item.note} maxLength={200} onChange={(e) => setItem(di, ii, { note: e.target.value })} className={input} />
+                </div>
+              );
+            })}
+            {gym.exercises.length > 0 && day.items.length < 20 && (
+              <select
+                aria-label={t("gym.form.addExercise")}
+                value=""
+                onChange={(e) => e.target.value && setDay(di, { items: [...day.items, toItemRow({ exerciseId: e.target.value, sets: null, reps: null, weightKg: null, minutes: null, restSec: null, kcal: null, note: null })] })}
+                className={input}
+              >
+                <option value="">{t("gym.form.addExercise")}…</option>
+                {gym.exercises.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name} · {e.muscles.map((m) => t(muscleKey(m))).join(", ")}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Card>
+        ))}
+        {days.length < 7 && (
+          <button
+            type="button"
+            onClick={() => setDays([...days, { name: tf("gym.form.dayNumber", { n: days.length + 1 }), weekday: "", items: [] }])}
+            className="flex min-h-10 items-center gap-1.5 self-start text-sm font-bold text-brand-text"
+          >
+            <FiPlus aria-hidden /> {t("gym.form.addDay")}
+          </button>
+        )}
+        {!routine && (
+          <label className="flex min-h-11 items-center gap-3 text-[15px] font-semibold">
+            <input type="checkbox" checked={activate} onChange={(e) => setActivate(e.target.checked)} className="h-5 w-5 accent-brand" />
+            {t("gym.form.activate")}
+          </label>
+        )}
+        {problem && <p className="text-sm font-semibold text-bad-text">{problem}</p>}
+        <Button type="submit" disabled={save.isPending}>
+          {t("gym.form.saveRoutine")}
+        </Button>
+      </form>
     </div>
   );
 }
