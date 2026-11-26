@@ -40,13 +40,11 @@ const StepsHistoryPage = lazy(() => import("./pages/Activity.tsx").then((m) => (
 
 type Tab = { to: string; key: MessageKey; Icon: (props: { size?: number; strokeWidth?: number }) => ReactNode };
 
-// Four tabs with Add in the middle; the profile is the avatar in each header and Settings is
+// Five tabs, with Add floating above the bar; the profile is the avatar in each header and Settings is
 // reached from Today and the profile.
-const TABS_LEFT: Tab[] = [
+const TABS: Tab[] = [
   { to: "/", key: "nav.home", Icon: FiSun },
   { to: "/cuerpo", key: "nav.body", Icon: ScaleIcon },
-];
-const TABS_RIGHT: Tab[] = [
   { to: "/comida", key: "nav.food", Icon: ForkKnifeIcon },
   { to: "/ejercicio", key: "nav.exercise", Icon: DumbbellIcon },
   { to: "/actividad", key: "nav.activity", Icon: FiActivity },
@@ -62,7 +60,7 @@ function TabLink({ tab }: { tab: Tab }) {
       to={tab.to}
       end={tab.to === "/"}
       className={({ isActive }) =>
-        `flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.75 text-[10.5px] font-extrabold tracking-[-0.01em] whitespace-nowrap transition active:scale-95 ${isActive ? "text-brand" : "text-muted"}`
+        `flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.75 text-[11px] font-extrabold whitespace-nowrap transition active:scale-95 ${isActive ? "text-brand" : "text-muted"}`
       }
     >
       <tab.Icon size={22} strokeWidth={2.2} />
@@ -73,25 +71,25 @@ function TabLink({ tab }: { tab: Tab }) {
 
 function TabBar() {
   const { t } = useI18n();
+  // Five equal tabs; the add button floats above the bar's right end, so the bar stays even.
   return (
-    <nav
-      aria-label={t("nav.main")}
-      className="fixed inset-x-4 bottom-[max(env(safe-area-inset-bottom),12px)] z-30 mx-auto flex h-18 max-w-99.5 items-center justify-between rounded-[36px] border border-line bg-(--tab-bg) px-1.5 shadow-(--tab-shadow) backdrop-blur-xl"
-    >
-      {TABS_LEFT.map((tab) => (
-        <TabLink key={tab.to} tab={tab} />
-      ))}
+    <div className="pointer-events-none fixed inset-x-4 bottom-[max(env(safe-area-inset-bottom),12px)] z-30 mx-auto max-w-99.5">
       <Link
         to="/agregar"
         aria-label={t("nav.addMeasurement")}
-        className="mx-1 flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand text-brand-ink shadow-(--fab-shadow) transition active:scale-95"
+        className="pointer-events-auto absolute right-1 bottom-full mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-brand text-brand-ink shadow-(--fab-shadow) transition active:scale-95"
       >
         <FiPlus size={26} strokeWidth={2.6} aria-hidden />
       </Link>
-      {TABS_RIGHT.map((tab) => (
-        <TabLink key={tab.to} tab={tab} />
-      ))}
-    </nav>
+      <nav
+        aria-label={t("nav.main")}
+        className="pointer-events-auto flex h-18 items-center justify-between rounded-[36px] border border-line bg-(--tab-bg) px-1.5 shadow-(--tab-shadow) backdrop-blur-xl"
+      >
+        {TABS.map((tab) => (
+          <TabLink key={tab.to} tab={tab} />
+        ))}
+      </nav>
+    </div>
   );
 }
 
@@ -109,7 +107,7 @@ function Shell({ children }: { children: ReactNode }) {
       */}
       <div className="pointer-events-none fixed inset-x-0 top-0 z-40 h-[env(safe-area-inset-top)] bg-bg" aria-hidden />
       <main
-        className={`px-4 ${pushed ? "pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-[calc(env(safe-area-inset-bottom)+3rem)]" : "pt-[calc(env(safe-area-inset-top)+1.75rem)] pb-[calc(env(safe-area-inset-bottom)+8rem)]"}`}
+        className={`px-4 ${pushed ? "pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-[calc(env(safe-area-inset-bottom)+3rem)]" : "pt-[calc(env(safe-area-inset-top)+1.75rem)] pb-[calc(env(safe-area-inset-bottom)+11rem)]"}`}
       >
         {!online && <p className="mb-4 rounded-2xl bg-warn-soft px-4 py-3 text-sm font-semibold text-warn-text">{t("offlineBanner")}</p>}
         {children}
