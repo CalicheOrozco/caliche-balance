@@ -45,6 +45,7 @@ export function toRecipeDto(d: RecipeDoc): RecipeDto {
     cookMin: d.cookMin,
     tags: d.tags,
     ingredients: d.ingredients,
+    portion: d.portion ?? [],
     steps: d.steps,
     note: d.note,
     favorite: d.favorite,
@@ -69,6 +70,8 @@ export function toPlanDto(d: DietPlanDoc): PlanDto {
 
 const one = (n: number | null | undefined) => (n == null ? null : Math.round(n * 10) / 10);
 
+const amountFields = (i: { qty?: number | null; unit?: string | null; item: string }) => ({ qty: i.qty ?? null, unit: i.unit || null, item: i.item });
+
 function recipeFields(raw: RecipeInput) {
   const r = recipeInputSchema.parse(raw);
   return {
@@ -84,7 +87,8 @@ function recipeFields(raw: RecipeInput) {
     prepMin: r.prepMin ?? null,
     cookMin: r.cookMin ?? null,
     tags: [...new Set(r.tags ?? [])],
-    ingredients: (r.ingredients ?? []).map((i) => ({ qty: i.qty ?? null, unit: i.unit || null, item: i.item })),
+    ingredients: (r.ingredients ?? []).map(amountFields),
+    portion: (r.portion ?? []).map(amountFields),
     steps: r.steps ?? [],
     note: r.note || null,
   };

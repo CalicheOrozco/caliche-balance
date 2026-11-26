@@ -8,7 +8,7 @@ import { localIso, shiftDay, spentOf, useFood } from "../foodData.ts";
 import { useHealthDays } from "../appleHealth.tsx";
 import { type MessageKey, useI18n } from "../i18n.tsx";
 import { Button, Callout, Card, Field, Modal, Progress, Segmented, useFormat } from "../ui.tsx";
-import { FoodTabs, TodayPlan } from "./Diet.tsx";
+import { type AmountRow, AmountRows, FoodTabs, fromRows, parseNum, TodayPlan, toRows, useQtyText } from "./Diet.tsx";
 
 /** Recommended protein: 1.6 g per kg (ISSN position stand, losing fat while keeping muscle). */
 const proteinTarget = (weightKg: number) => Math.round(weightKg * 1.6);
@@ -18,6 +18,7 @@ const fiberTarget = (sex: ProfileDto["sex"]) => (sex === "male" ? 38 : 25);
 export function FoodPage({ user, profile, measurements }: { user: UserDto; profile: ProfileDto; measurements: MeasurementDto[] }) {
   const { t, tf, locale } = useI18n();
   const f = useFormat();
+  const qty = useQtyText();
   const today = localIso(Date.now());
   const [date, setDate] = useState(today);
   const [editing, setEditing] = useState<FoodEntryDto | "new" | null>(null);
@@ -161,6 +162,9 @@ export function FoodPage({ user, profile, measurements }: { user: UserDto; profi
                       <span className="text-xs font-semibold text-muted">
                         {[e.amount, e.time, e.proteinG != null ? `${t("food.protein")} ${f.number(e.proteinG, 0)} g` : null].filter(Boolean).join(" · ")}
                       </span>
+                      {e.portions.length > 0 && (
+                        <span className="text-xs font-semibold text-ink-2">{e.portions.map((p) => `${p.item} ${qty(p)}`).join(" · ")}</span>
+                      )}
                     </span>
                     {e.source === "claude" && (
                       <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-bold text-ink-2" title={t("food.byClaudeLabel")}>
@@ -208,13 +212,11 @@ function FoodForm({ date, entry, recent, onClose }: { date: string; entry: FoodE
   const [carbs, setCarbs] = useState(text(entry?.carbsG));
   const [fat, setFat] = useState(text(entry?.fatG));
   const [fiber, setFiber] = useState(text(entry?.fiberG));
+  const [portions, setPortions] = useState<AmountRow[]>(toRows(entry?.portions ?? []));
   const [note, setNote] = useState(entry?.note ?? "");
   const [problem, setProblem] = useState<string | null>(null);
 
-  const num = (s: string) => {
-    const n = Number(s.trim().replace(",", "."));
-    return s.trim() && Number.isFinite(n) ? n : null;
-  };
+  const num = parseNum;
   const fromMacros = kcalFromMacros(num(protein), num(carbs), num(fat));
 
   // The latest copy of each food, newest first, to log it again.
@@ -233,6 +235,7 @@ function FoodForm({ date, entry, recent, onClose }: { date: string; entry: FoodE
     setCarbs(text(e.carbsG));
     setFat(text(e.fatG));
     setFiber(text(e.fiberG));
+    setPortions(toRows(e.portions));
   };
 
   const done = async () => {
@@ -264,6 +267,7 @@ function FoodForm({ date, entry, recent, onClose }: { date: string; entry: FoodE
       carbsG: num(carbs),
       fatG: num(fat),
       fiberG: num(fiber),
+      portions: fromRows(portions),
       note: note.trim() || null,
     });
   };
@@ -286,6 +290,11 @@ function FoodForm({ date, entry, recent, onClose }: { date: string; entry: FoodE
         )}
         <Field label={t("food.name")} placeholder={t("food.namePlaceholder")} value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} />
         <Field label={t("food.amount")} placeholder={t("food.amountPlaceholder")} value={amount} onChange={(e) => setAmount(e.target.value)} maxLength={60} />
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] font-bold text-ink-2">{t("food.portions")}</span>
+          <span className="text-xs text-muted">{t("food.portionsHint")}</span>
+          <AmountRows rows={portions} onChange={setPortions} addLabel={t("food.addPortion")} />
+        </div>
         <div className="flex flex-col gap-1.5">
           <span className="text-[13px] font-bold text-ink-2">{t("food.meal")}</span>
           <Segmented label={t("food.meal")} value={meal} onChange={setMeal} options={MEALS.map((m) => ({ value: m, label: t(`food.meal.${m}`) }))} />

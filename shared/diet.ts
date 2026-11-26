@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MEALS, type Meal } from "./food.ts";
+import { MEALS, type Meal, type PortionItem, portionItemSchema } from "./food.ts";
 
 /*
  * The diet: plans with options for each meal of the day (from Claude or a nutritionist), the
@@ -12,12 +12,8 @@ import { MEALS, type Meal } from "./food.ts";
 const text = (max: number) => z.string().trim().max(max);
 const grams = z.number().finite().min(0).max(1_000).nullable().optional();
 
-export const ingredientSchema = z.object({
-  /** Null for "al gusto". */
-  qty: z.number().finite().min(0).max(100_000).nullable().optional(),
-  unit: text(20).nullable().optional(),
-  item: text(80).min(1),
-});
+/** Quantity, unit and item apart; no quantity for "al gusto". */
+export const ingredientSchema = portionItemSchema;
 
 export const recipeInputSchema = z.object({
   title: text(120).min(1),
@@ -41,6 +37,8 @@ export const recipeInputSchema = z.object({
   cookMin: z.number().int().min(0).max(1_440).nullable().optional(),
   tags: z.array(text(40).min(1)).max(12).optional(),
   ingredients: z.array(ingredientSchema).max(60).optional(),
+  /** What goes on the plate in one serving (often cooked: "1 taza de arroz cocido"). */
+  portion: z.array(ingredientSchema).max(20).optional(),
   steps: z.array(text(1_000).min(1)).max(40).optional(),
   note: text(1_000).nullable().optional(),
   favorite: z.boolean().optional(),
@@ -63,7 +61,9 @@ export interface RecipeDto {
   prepMin: number | null;
   cookMin: number | null;
   tags: string[];
-  ingredients: { qty: number | null; unit: string | null; item: string }[];
+  ingredients: PortionItem[];
+  /** One serving on the plate; empty when not given (then plateOf works it out from the ingredients). */
+  portion: PortionItem[];
   steps: string[];
   note: string | null;
   favorite: boolean;
@@ -183,6 +183,22 @@ export function mealOfSlot(name: string, time?: string | null): Meal {
   const hour = time ? Number(time.slice(0, 2)) : null;
   if (hour === null) return "snack";
   return hour < 11 ? "breakfast" : hour < 13 ? "snack" : hour < 17 ? "lunch" : hour < 19 ? "snack" : "dinner";
+}
+
+// ---- Portions -------------------------------------------------------------------------------
+
+/**
+ * What one serving of a recipe puts on the plate: its own portion when it has one, or else every
+ * ingredient divided by the servings it makes (`computed`).
+ */
+export function plateOf(recipe: Pick<RecipeDto, "servings" | "ingredients" | "portion">): { items: PortionItem[]; computed: boolean } {
+  if (recipe.portion.length) return { items: recipe.portion, computed: false };
+  return { items: scalePortion(recipe.ingredients, 1 / (recipe.servings || 1)), computed: true };
+}
+
+/** The same parts times a number of servings; "al gusto" stays as it is. */
+export function scalePortion(items: PortionItem[], factor: number): PortionItem[] {
+  return items.map((i) => (i.qty == null ? i : { ...i, qty: round(i.qty * factor, i.qty * factor < 10 ? 2 : 0) }));
 }
 
 // ---- Shopping list ---------------------------------------------------------------------------

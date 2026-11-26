@@ -176,6 +176,7 @@ export function toFoodEntryDto(d: FoodEntryDoc): FoodEntryDto {
     carbsG: d.carbsG,
     fatG: d.fatG,
     fiberG: d.fiberG,
+    portions: d.portions ?? [],
     note: d.note,
     source: d.source,
   };
@@ -195,6 +196,7 @@ function foodFields(raw: FoodEntryInput) {
     carbsG: round(e.carbsG),
     fatG: round(e.fatG),
     fiberG: round(e.fiberG),
+    portions: (e.portions ?? []).map((p) => ({ qty: p.qty ?? null, unit: p.unit || null, item: p.item })),
     note: e.note || null,
   };
 }

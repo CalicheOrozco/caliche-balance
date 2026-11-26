@@ -12,6 +12,14 @@ export type Meal = (typeof MEALS)[number];
 
 const grams = z.number().finite().min(0).max(1_000).nullable().optional();
 
+/** One part of a plate with how much of it: 150 g of salmon, 1 taza of rice. No amount for "al gusto". */
+export const portionItemSchema = z.object({
+  qty: z.number().finite().min(0).max(100_000).nullable().optional(),
+  unit: z.string().trim().max(20).nullable().optional(),
+  item: z.string().trim().min(1).max(80),
+});
+export type PortionItem = { qty: number | null; unit: string | null; item: string };
+
 export const foodEntryInputSchema = z.object({
   /** The person's local day, YYYY-MM-DD. */
   date: z.iso.date(),
@@ -30,6 +38,8 @@ export const foodEntryInputSchema = z.object({
   carbsG: grams,
   fatG: grams,
   fiberG: grams,
+  /** The parts of the dish and how much of each, when the person wants them exact. */
+  portions: z.array(portionItemSchema).max(20).optional(),
   note: z.string().trim().max(280).nullable().optional(),
 });
 
@@ -51,6 +61,7 @@ export interface FoodEntryDto {
   carbsG: number | null;
   fatG: number | null;
   fiberG: number | null;
+  portions: PortionItem[];
   note: string | null;
   source: FoodSource;
 }

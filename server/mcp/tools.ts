@@ -5,7 +5,7 @@ import { z } from "zod";
 import { localDay } from "../../shared/achievements.ts";
 import { metabolicAge } from "../../shared/bodyAge.ts";
 import { mondayOf, recipeInputSchema, shoppingList } from "../../shared/diet.ts";
-import { foodTotals, MEALS } from "../../shared/food.ts";
+import { foodTotals, MEALS, portionItemSchema } from "../../shared/food.ts";
 import { bodyFatOf, compositionOf, xiaomiComparable } from "../../shared/composition.ts";
 import { dailyTrend, estimateEta, goalProgress } from "../../shared/goals.ts";
 import { assess as assessLab, egfr, identify, type LabResult, labStudyInputSchema, labTest, nextStudyDue, nonHdl } from "../../shared/labs.ts";
@@ -241,6 +241,11 @@ const foodInput = z.object({
   carbsG: nutrient("Carbohydrates"),
   fatG: nutrient("Fat"),
   fiberG: nutrient("Fiber"),
+  portions: z
+    .array(portionItemSchema)
+    .max(20)
+    .optional()
+    .describe("The parts of a dish and how much of each, e.g. salmon 150 g, arroz cocido 1 taza, verduras 1 taza; quantity, unit and item apart (no quantity for 'al gusto')"),
   note: z.string().max(280).optional().describe("Anything worth keeping: how it was cooked, a brand, what the estimate assumed"),
 });
 
@@ -705,7 +710,7 @@ export function registerTools(server: McpServer, auth: AuthInfo | undefined, col
     {
       title: "Log food eaten",
       description:
-        "Saves what the person ate, one entry per food or dish, with your estimate of its calories and macronutrients (protein, carbohydrates, fat, fiber in grams) for the amount eaten. Use it when the person describes a meal or shares a photo: split a plate into its parts (tortillas, meat, sauce, drink) when that makes the estimate better, use typical Mexican portions and recipes unless told otherwise, and say what you assumed in the note. The app adds them up per day and compares them with the calories Apple Health says were spent.",
+        "Saves what the person ate, one entry per food or dish, with your estimate of its calories and macronutrients (protein, carbohydrates, fat, fiber in grams) for the amount eaten. Use it when the person describes a meal or shares a photo: split a plate into its parts (tortillas, meat, sauce, drink) when that makes the estimate better, or keep one dish and list its parts with their amounts in portions, use typical Mexican portions and recipes unless told otherwise, and say what you assumed in the note. The app adds them up per day and compares them with the calories Apple Health says were spent.",
       inputSchema: { entries: z.array(foodInput).min(1).max(50) },
       annotations: WRITE,
     },
@@ -866,7 +871,7 @@ export function registerTools(server: McpServer, auth: AuthInfo | undefined, col
     {
       title: "Save a recipe",
       description:
-        "Creates a recipe, or replaces one when id is given (send every field). Calories and macros are per serving. Ingredients go with quantity, unit and item apart ('200', 'g', 'pechuga de pollo'; no quantity for 'sal al gusto') so the shopping list can add them up; use g, kg, ml, l, pz, taza, cda or cdita. imageUrl must be an https link to a picture; emoji is shown when there is none.",
+        "Creates a recipe, or replaces one when id is given (send every field). Calories and macros are per serving. Ingredients go with quantity, unit and item apart ('200', 'g', 'pechuga de pollo'; no quantity for 'sal al gusto') so the shopping list can add them up; use g, kg, ml, l, pz, taza, cda or cdita. portion is what one serving puts on the plate, in the same form (often cooked amounts, as a nutritionist writes them: '150', 'g', 'salmón'; '1', 'taza', 'arroz cocido'); without it the app divides the ingredients by the servings. Fill it whenever the plan gives exact portions. imageUrl must be an https link to a picture; emoji is shown when there is none.",
       inputSchema: { id: objectId.optional(), recipe: recipeInputSchema },
       annotations: WRITE,
     },

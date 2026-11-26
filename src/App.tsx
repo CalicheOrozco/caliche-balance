@@ -30,6 +30,7 @@ const ActivityPage = lazy(() => import("./pages/Activity.tsx").then((m) => ({ de
 const FoodPage = lazy(() => import("./pages/Food.tsx").then((m) => ({ default: m.FoodPage })));
 const DietPage = lazy(() => import("./pages/Diet.tsx").then((m) => ({ default: m.DietPage })));
 const ShoppingPage = lazy(() => import("./pages/Diet.tsx").then((m) => ({ default: m.ShoppingPage })));
+const PortionsPage = lazy(() => import("./pages/Diet.tsx").then((m) => ({ default: m.PortionsPage })));
 const RecipePage = lazy(() => import("./pages/Diet.tsx").then((m) => ({ default: m.RecipePage })));
 const RecipeFormPage = lazy(() => import("./pages/Diet.tsx").then((m) => ({ default: m.RecipeFormPage })));
 const PlanFormPage = lazy(() => import("./pages/Diet.tsx").then((m) => ({ default: m.PlanFormPage })));
@@ -230,6 +231,7 @@ function SignedIn({ user }: { user: UserDto }) {
           {(
             [
               ["/comida/dieta", <DietPage />],
+              ["/comida/porciones", <PortionsPage />],
               ["/comida/super", <ShoppingPage />],
               ["/comida/receta/nueva", <RecipeFormPage />],
               ["/comida/receta/:id", <RecipePage />],

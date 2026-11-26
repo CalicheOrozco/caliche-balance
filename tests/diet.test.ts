@@ -4,7 +4,7 @@ import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../server/app.ts";
 import { collections, ensureIndexes } from "../server/db.ts";
-import { mealOfSlot, mondayOf, shoppingList } from "../shared/diet.ts";
+import { mealOfSlot, mondayOf, plateOf, shoppingList } from "../shared/diet.ts";
 
 let mongo: MongoMemoryServer;
 let client: MongoClient;
@@ -74,6 +74,20 @@ describe("diet", () => {
     const h = (await agent.post("/api/diet/recipes").send(huevos)).body;
     const p = (await agent.post("/api/diet/recipes").send(pollo)).body;
     expect(a).toMatchObject({ title: "Avena con plátano", favorite: false, ingredients: avena.ingredients });
+    expect(a.portion).toEqual([]);
+    const salmon = (
+      await agent.post("/api/diet/recipes").send({
+        ...pollo,
+        title: "Salmón con arroz y verdura",
+        portion: [{ qty: 150, unit: "g", item: "Salmón" }, { qty: 1, unit: "taza", item: "Arroz cocido" }, { item: "Limón" }],
+      })
+    ).body;
+    expect(salmon.portion).toEqual([
+      { qty: 150, unit: "g", item: "Salmón" },
+      { qty: 1, unit: "taza", item: "Arroz cocido" },
+      { qty: null, unit: null, item: "Limón" },
+    ]);
+    expect((await agent.delete(`/api/diet/recipes/${salmon.id}`)).status).toBe(204);
     expect((await agent.post("/api/diet/recipes").send({ ...avena, imageUrl: "http://inseguro.example/a.jpg" })).status).toBe(400);
 
     // The first plan becomes the active one.
@@ -152,6 +166,24 @@ describe("diet helpers", () => {
       { key: "leche|ml", item: "Leche", qty: 3.5, unit: "l", recipes: ["Avena", "Licuado"] },
       { key: "pechuga de pollo|g", item: "Pechuga de pollo", qty: 1.4, unit: "kg", recipes: ["Pollo"] },
     ]);
+  });
+
+  it("puts one serving on the plate: its own portion, or the ingredients divided by the servings", () => {
+    const ingredients = [
+      { qty: 600, unit: "g", item: "Salmón" },
+      { qty: 1, unit: "taza", item: "Arroz" },
+      { qty: null, unit: null, item: "Sal" },
+    ];
+    expect(plateOf({ servings: 4, ingredients, portion: [] })).toEqual({
+      computed: true,
+      items: [
+        { qty: 150, unit: "g", item: "Salmón" },
+        { qty: 0.25, unit: "taza", item: "Arroz" },
+        { qty: null, unit: null, item: "Sal" },
+      ],
+    });
+    const portion = [{ qty: 1, unit: "taza", item: "Arroz cocido" }];
+    expect(plateOf({ servings: 4, ingredients, portion })).toEqual({ computed: false, items: portion });
   });
 
   it("knows the week and the kind of meal", () => {

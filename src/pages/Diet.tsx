@@ -9,11 +9,13 @@ import {
   PLAN_AUTHORS,
   type PlanAuthor,
   type PlanDto,
+  plateOf,
   type RecipeDto,
   type RecipeInput,
+  scalePortion,
   shoppingList,
 } from "../../shared/diet.ts";
-import { type Meal, mealAt, MEALS } from "../../shared/food.ts";
+import { type Meal, mealAt, MEALS, type PortionItem } from "../../shared/food.ts";
 import { api } from "../api.ts";
 import { localIso } from "../foodData.ts";
 import { type MessageKey, useI18n } from "../i18n.tsx";
@@ -41,7 +43,65 @@ function useAmount() {
   return (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 2 });
 }
 
-/** "Comida" with its three sections: the food log, the diet and the grocery list. */
+/** A number as typed, with a comma or a dot; null when empty or not a number. */
+export function parseNum(s: string): number | null {
+  const n = Number(s.trim().replace(",", "."));
+  return s.trim() && Number.isFinite(n) ? n : null;
+}
+
+/** "150 g", "1 taza" or "al gusto". */
+export function useQtyText() {
+  const { t } = useI18n();
+  const amount = useAmount();
+  return (i: PortionItem) => (i.qty == null ? t("diet.shop.toTaste") : `${amount(i.qty)} ${i.unit ?? ""}`.trim());
+}
+
+/** Parts with how much of each, one per row: an ingredient list or a plate. */
+function PortionList({ items }: { items: PortionItem[] }) {
+  const qty = useQtyText();
+  return (
+    <Card padded={false}>
+      {items.map((i, n) => (
+        <div key={n} className="flex min-h-11 items-center gap-3 border-t border-line px-4 py-2 text-sm first:border-t-0">
+          <span className="min-w-0 flex-1 font-semibold">{i.item}</span>
+          <span className="font-extrabold text-ink-2">{qty(i)}</span>
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+export type AmountRow = { qty: string; unit: string; item: string };
+export const EMPTY_ROW: AmountRow = { qty: "", unit: "", item: "" };
+export const toRows = (items: PortionItem[]): AmountRow[] => items.map((i) => ({ qty: i.qty == null ? "" : String(i.qty), unit: i.unit ?? "", item: i.item }));
+export const fromRows = (rows: AmountRow[]): PortionItem[] =>
+  rows.filter((r) => r.item.trim()).map((r) => ({ qty: parseNum(r.qty), unit: r.unit.trim() || null, item: r.item.trim() }));
+
+/** Editing parts with quantity, unit and item apart, a row each: a recipe's ingredients or a plate. */
+export function AmountRows({ rows, onChange, addLabel }: { rows: AmountRow[]; onChange: (rows: AmountRow[]) => void; addLabel: string }) {
+  const { t } = useI18n();
+  const set = (i: number, patch: Partial<AmountRow>) => onChange(rows.map((row, j) => (j === i ? { ...row, ...patch } : row)));
+  const small = "h-12 w-full min-w-0 rounded-2xl border border-line bg-surface px-3 font-semibold text-ink outline-none focus:border-2 focus:border-brand";
+  return (
+    <>
+      {rows.map((row, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <input aria-label={t("diet.form.qty")} placeholder={t("diet.form.qty")} inputMode="decimal" value={row.qty} onChange={(e) => set(i, { qty: e.target.value })} className={`${small} w-16! flex-none`} />
+          <input aria-label={t("diet.form.unit")} placeholder="g" value={row.unit} onChange={(e) => set(i, { unit: e.target.value })} className={`${small} w-16! flex-none`} />
+          <input aria-label={t("diet.form.item")} placeholder={t("diet.form.item")} value={row.item} onChange={(e) => set(i, { item: e.target.value })} className={small} />
+          <button type="button" aria-label={t("diet.form.remove")} onClick={() => onChange(rows.filter((_, j) => j !== i))} className="flex h-10 w-10 shrink-0 items-center justify-center text-muted">
+            <FiX aria-hidden />
+          </button>
+        </div>
+      ))}
+      <button type="button" onClick={() => onChange([...rows, EMPTY_ROW])} className="flex min-h-10 items-center gap-1.5 self-start text-sm font-bold text-brand-text">
+        <FiPlus aria-hidden /> {addLabel}
+      </button>
+    </>
+  );
+}
+
+/** "Comida" with its sections: the food log, the diet, the chosen portions and the grocery list. */
 export function FoodTabs() {
   const { t } = useI18n();
   return (
@@ -52,6 +112,7 @@ export function FoodTabs() {
         tabs={[
           { to: "/comida", label: t("diet.tabLog") },
           { to: "/comida/dieta", label: t("diet.tabDiet") },
+          { to: "/comida/porciones", label: t("diet.tabPortions") },
           { to: "/comida/super", label: t("diet.tabShop") },
         ]}
       />
@@ -101,6 +162,7 @@ export function AteModal({ recipe, meal, onClose }: { recipe: RecipeDto; meal?: 
           carbsG: scale(recipe.carbsG),
           fatG: scale(recipe.fatG),
           fiberG: scale(recipe.fiberG),
+          portions: scalePortion(plateOf(recipe).items, servings),
         },
       ]);
     },
@@ -453,6 +515,7 @@ export function RecipePage() {
       </div>
     );
   }
+  const plate = plateOf(recipe);
   const macros: [MessageKey, number | null][] = [
     ["food.protein", recipe.proteinG],
     ["food.carbs", recipe.carbsG],
@@ -508,16 +571,16 @@ export function RecipePage() {
         </Button>
       </div>
 
+      {plate.items.length > 0 && (
+        <Section title={t("diet.portion.title")}>
+          <PortionList items={plate.items} />
+          {plate.computed && <p className="px-1 text-xs font-semibold text-muted">{tf("diet.portion.computed", { n: amount(recipe.servings) })}</p>}
+        </Section>
+      )}
+
       {recipe.ingredients.length > 0 && (
         <Section title={t("diet.ingredients")}>
-          <Card padded={false}>
-            {recipe.ingredients.map((ing, i) => (
-              <div key={i} className="flex min-h-11 items-center gap-3 border-t border-line px-4 py-2 text-sm first:border-t-0">
-                <span className="min-w-0 flex-1 font-semibold">{ing.item}</span>
-                <span className="font-extrabold text-ink-2">{ing.qty == null ? t("diet.shop.toTaste") : `${amount(ing.qty)} ${ing.unit ?? ""}`.trim()}</span>
-              </div>
-            ))}
-          </Card>
+          <PortionList items={recipe.ingredients} />
         </Section>
       )}
 
@@ -572,8 +635,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-type IngredientRow = { qty: string; unit: string; item: string };
-
 export function RecipeFormPage() {
   const { id } = useParams();
   const [params] = useSearchParams();
@@ -606,16 +667,12 @@ function RecipeForm({ id, source, duplicate, onSaved }: { id?: string; source?: 
   const [cook, setCook] = useState(text(source?.cookMin));
   const [tags, setTags] = useState(source?.tags.join(", ") ?? "");
   const [note, setNote] = useState(source?.note ?? "");
-  const [ingredients, setIngredients] = useState<IngredientRow[]>(
-    source?.ingredients.length ? source.ingredients.map((i) => ({ qty: text(i.qty), unit: i.unit ?? "", item: i.item })) : [{ qty: "", unit: "", item: "" }],
-  );
+  const [ingredients, setIngredients] = useState<AmountRow[]>(source?.ingredients.length ? toRows(source.ingredients) : [EMPTY_ROW]);
+  const [portion, setPortion] = useState<AmountRow[]>(source?.portion.length ? toRows(source.portion) : []);
   const [steps, setSteps] = useState<string[]>(source?.steps.length ? source.steps : [""]);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const num = (s: string) => {
-    const n = Number(s.trim().replace(",", "."));
-    return s.trim() && Number.isFinite(n) ? n : null;
-  };
+  const num = parseNum;
   const save = useMutation({
     mutationFn: (input: RecipeInput) => (id ? api.updateRecipe(id, input) : api.addRecipe(input)),
     onSuccess: onSaved,
@@ -640,14 +697,15 @@ function RecipeForm({ id, source, duplicate, onSaved }: { id?: string; source?: 
         .split(",")
         .map((x) => x.trim())
         .filter(Boolean),
-      ingredients: ingredients.filter((i) => i.item.trim()).map((i) => ({ qty: num(i.qty), unit: i.unit.trim() || null, item: i.item.trim() })),
+      ingredients: fromRows(ingredients),
+      portion: fromRows(portion),
       steps: steps.map((s) => s.trim()).filter(Boolean),
       note: note.trim() || null,
       ...(duplicate ? { favorite: false } : {}),
     });
   };
-  const setIngredient = (i: number, patch: Partial<IngredientRow>) => setIngredients(ingredients.map((row, j) => (j === i ? { ...row, ...patch } : row)));
-  const small = "h-12 w-full min-w-0 rounded-2xl border border-line bg-surface px-3 font-semibold text-ink outline-none focus:border-2 focus:border-brand";
+  // One serving of the ingredients, as a start to adjust (cooked rice weighs more than raw).
+  const fillPortion = () => setPortion(toRows(scalePortion(fromRows(ingredients), 1 / (num(servings) || 1))));
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -678,19 +736,18 @@ function RecipeForm({ id, source, duplicate, onSaved }: { id?: string; source?: 
 
         <div className="flex flex-col gap-2">
           <span className="text-[13px] font-bold text-ink-2">{t("diet.ingredients")}</span>
-          {ingredients.map((row, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <input aria-label={t("diet.form.qty")} placeholder={t("diet.form.qty")} inputMode="decimal" value={row.qty} onChange={(e) => setIngredient(i, { qty: e.target.value })} className={`${small} w-16! flex-none`} />
-              <input aria-label={t("diet.form.unit")} placeholder="g" value={row.unit} onChange={(e) => setIngredient(i, { unit: e.target.value })} className={`${small} w-16! flex-none`} />
-              <input aria-label={t("diet.form.item")} placeholder={t("diet.form.item")} value={row.item} onChange={(e) => setIngredient(i, { item: e.target.value })} className={small} />
-              <button type="button" aria-label={t("diet.form.remove")} onClick={() => setIngredients(ingredients.filter((_, j) => j !== i))} className="flex h-10 w-10 shrink-0 items-center justify-center text-muted">
-                <FiX aria-hidden />
-              </button>
-            </div>
-          ))}
-          <button type="button" onClick={() => setIngredients([...ingredients, { qty: "", unit: "", item: "" }])} className="flex min-h-10 items-center gap-1.5 self-start text-sm font-bold text-brand-text">
-            <FiPlus aria-hidden /> {t("diet.form.addIngredient")}
-          </button>
+          <AmountRows rows={ingredients} onChange={setIngredients} addLabel={t("diet.form.addIngredient")} />
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] font-bold text-ink-2">{t("diet.form.portion")}</span>
+          <span className="text-xs text-muted">{t("diet.form.portionHint")}</span>
+          <AmountRows rows={portion} onChange={setPortion} addLabel={t("diet.form.addPortion")} />
+          {portion.length === 0 && fromRows(ingredients).length > 0 && (
+            <button type="button" onClick={fillPortion} className="flex min-h-10 items-center gap-1.5 self-start text-sm font-bold text-brand-text">
+              <FiCopy aria-hidden /> {t("diet.form.portionFromIngredients")}
+            </button>
+          )}
         </div>
 
         <div className="flex flex-col gap-2">
@@ -861,6 +918,104 @@ function PlanForm({ diet, plan }: { diet: DietDto; plan?: PlanDto }) {
       </form>
     </div>
   );
+}
+
+// ---- Portions -----------------------------------------------------------------------------------
+
+/** The week's chosen meals of the active plan, each with how much of each thing goes on the plate. */
+export function PortionsPage() {
+  const { t, tf } = useI18n();
+  const f = useFormat();
+  const diet = useDiet().data;
+  if (!diet) {
+    return (
+      <div className="flex flex-col gap-3.5">
+        <FoodTabs />
+        <p className="py-10 text-center text-muted">…</p>
+      </div>
+    );
+  }
+  const byId = new Map(diet.recipes.map((r) => [r.id, r]));
+  const plan = diet.plans.find((p) => p.active);
+  const rows = (plan?.slots ?? []).map((slot) => ({ slot, recipe: byId.get(diet.week.choices[slot.id] ?? "") }));
+  const dayKcal = rows.reduce((sum, r) => sum + (r.recipe?.kcal ?? 0), 0);
+
+  if (!plan || rows.every((r) => !r.recipe)) {
+    return (
+      <div className="flex flex-col gap-3.5">
+        <FoodTabs />
+        <Link to="/comida/dieta" className="rounded-3xl border border-line bg-surface p-4 text-center text-[15px] font-semibold text-ink-2 shadow-card">
+          {plan ? t("diet.portions.empty") : t("diet.noPlan")}
+        </Link>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3.5">
+      <FoodTabs />
+      <div className="flex flex-col gap-0.5 px-1">
+        <h2 className="text-lg font-extrabold">{plan.name}</h2>
+        <p className="text-xs font-semibold text-muted">{t("diet.portions.hint")}</p>
+        <p className="mt-1 text-sm font-bold">
+          {plan.kcalTarget
+            ? tf("diet.kcalOfTarget", { kcal: f.number(dayKcal, 0), target: f.number(plan.kcalTarget, 0) })
+            : tf("diet.portions.dayTotal", { kcal: f.number(dayKcal, 0) })}
+        </p>
+      </div>
+      {rows.map(({ slot, recipe }) => {
+        const plate = recipe ? plateOf(recipe) : null;
+        return (
+          <div key={slot.id} className="flex flex-col gap-2">
+            <div className="flex items-baseline justify-between px-1">
+              <span className="text-[15px] font-extrabold">{slot.name}</span>
+              {slot.time && <span className="text-xs font-bold text-muted">{slot.time}</span>}
+            </div>
+            {!recipe || !plate ? (
+              <Link to="/comida/dieta" className="rounded-3xl border border-dashed border-line px-4 py-3 text-sm font-semibold text-muted">
+                {t("diet.portions.notChosen")}
+              </Link>
+            ) : (
+              <Card padded={false}>
+                <Link to={`/comida/receta/${recipe.id}`} className="flex items-center gap-3 px-4 py-3">
+                  <RecipeThumb recipe={recipe} size={44} />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-[15px] font-bold">{recipe.title}</span>
+                    <span className="text-xs font-semibold text-muted">
+                      {[`${f.number(recipe.kcal, 0)} kcal`, recipe.proteinG != null ? `${t("food.protein")} ${f.number(recipe.proteinG, 0)} g` : null].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <FiChevronRight size={16} className="text-muted" aria-hidden />
+                </Link>
+                {plate.items.length > 0 ? (
+                  <div className="border-t border-line">
+                    <PlateRows items={plate.items} />
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-1 border-t border-line px-4 py-3">
+                    <span className="text-sm text-muted">{t("diet.portions.none")}</span>
+                    <Link to={`/comida/receta/${recipe.id}/editar`} className="flex min-h-10 items-center gap-1.5 self-start text-sm font-bold text-brand-text">
+                      <FiPlus aria-hidden /> {t("diet.portions.add")}
+                    </Link>
+                  </div>
+                )}
+              </Card>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A plate's parts with the amount first and large, to read at a glance while serving. */
+function PlateRows({ items }: { items: PortionItem[] }) {
+  const qty = useQtyText();
+  return items.map((i, n) => (
+    <div key={n} className="flex min-h-11 items-center gap-3 border-t border-line px-4 py-2 first:border-t-0">
+      <span className="w-24 shrink-0 text-[15px] font-extrabold">{qty(i)}</span>
+      <span className="min-w-0 flex-1 text-[15px] font-semibold text-ink-2">{i.item}</span>
+    </div>
+  ));
 }
 
 // ---- Groceries ----------------------------------------------------------------------------------

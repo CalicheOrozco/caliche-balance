@@ -330,6 +330,21 @@ describe("Caliche Balance API", () => {
     const id = added.body[0].id as string;
     const fixed = await agent.put(`/api/food/${id}`).send({ date: "2026-11-07", time: "14:30", meal: "lunch", name: "Tacos al pastor", amount: "4 tacos", kcal: 600 });
     expect(fixed.body).toMatchObject({ amount: "4 tacos", kcal: 600, proteinG: null });
+    expect(added.body[0].portions).toEqual([]);
+
+    const plate = await agent.post("/api/food").send({
+      date: "2026-11-07",
+      meal: "dinner",
+      name: "Salmón con arroz y verdura",
+      kcal: 520,
+      portions: [{ qty: 150, unit: "g", item: "Salmón" }, { qty: 1, unit: "taza", item: "Arroz" }, { qty: 1, unit: "taza", item: "Verdura" }],
+    });
+    expect(plate.body[0].portions).toEqual([
+      { qty: 150, unit: "g", item: "Salmón" },
+      { qty: 1, unit: "taza", item: "Arroz" },
+      { qty: 1, unit: "taza", item: "Verdura" },
+    ]);
+    await agent.delete(`/api/food/${plate.body[0].id}`);
 
     expect((await agent.post("/api/food").send({ date: "2026-11-07", meal: "lunch", name: "", kcal: -1 })).status).toBe(400);
 

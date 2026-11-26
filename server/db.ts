@@ -1,6 +1,6 @@
 import { type Collection, type Db, MongoClient, type ObjectId } from "mongodb";
 import type { DietPrefs, Ingredient, PlanAuthor, PlanSlot } from "../shared/diet.ts";
-import type { FoodSource, Meal } from "../shared/food.ts";
+import type { FoodSource, Meal, PortionItem } from "../shared/food.ts";
 import type { LabResult } from "../shared/labs.ts";
 import type { HealthAttempt, HealthMetric, HealthPart, HealthSymptom, SleepSummary } from "../shared/health.ts";
 import type { BodyFatGoal, MaintainGoal, ProfileDto, RewardKind, WeightGoal } from "../shared/schemas.ts";
@@ -152,6 +152,8 @@ export interface FoodEntryDoc {
   carbsG: number | null;
   fatG: number | null;
   fiberG: number | null;
+  /** Missing on entries saved before portions existed. */
+  portions?: PortionItem[];
   note: string | null;
   source: FoodSource;
   createdAt: Date;
@@ -174,6 +176,8 @@ export interface RecipeDoc {
   cookMin: number | null;
   tags: string[];
   ingredients: { qty: number | null; unit: string | null; item: Ingredient["item"] }[];
+  /** One serving on the plate; missing on recipes saved before it existed. */
+  portion?: PortionItem[];
   steps: string[];
   note: string | null;
   favorite: boolean;
