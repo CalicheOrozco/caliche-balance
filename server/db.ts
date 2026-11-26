@@ -1,7 +1,7 @@
 import { type Collection, type Db, MongoClient, type ObjectId } from "mongodb";
 import type { DietPrefs, Ingredient, PlanAuthor, PlanSlot, RecipeLink } from "../shared/diet.ts";
 import type { FoodSource, Meal, PortionItem } from "../shared/food.ts";
-import type { ExerciseKind, Muscle, RoutineAuthor, RoutineDay, WorkoutExercise } from "../shared/gym.ts";
+import type { ExerciseKind, GymPrefs, Muscle, RoutineAuthor, RoutineDay, WorkoutExercise } from "../shared/gym.ts";
 import type { LabResult } from "../shared/labs.ts";
 import type { HealthAttempt, HealthMetric, HealthPart, HealthSymptom, SleepSummary } from "../shared/health.ts";
 import type { BodyFatGoal, MaintainGoal, ProfileDto, RewardKind, WeightGoal } from "../shared/schemas.ts";
@@ -38,6 +38,8 @@ export interface UserDoc {
   goalHistory?: { kind: "weight" | "bodyFat"; target: number; setAt: Date; reachedAt: Date }[];
   /** Likes and limits for the diet, read by Claude before suggesting recipes. */
   dietPrefs?: DietPrefs;
+  /** Goals, likes and limits for the gym, read by Claude before making a routine. */
+  gymPrefs?: GymPrefs;
   createdAt: Date;
 }
 

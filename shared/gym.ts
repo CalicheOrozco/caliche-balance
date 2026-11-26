@@ -194,7 +194,22 @@ export interface WorkoutDto {
   source: "manual" | "claude";
 }
 
+/** What Claude reads before making a routine; every field is free text. */
+export const gymPrefsSchema = z.object({
+  goal: text(500).optional(),
+  /** Machines, free weights (with their range) and anything else the gym or home has. */
+  equipment: text(3_000).optional(),
+  likes: text(1_000).optional(),
+  dislikes: text(1_000).optional(),
+  injuries: text(1_000).optional(),
+  schedule: text(300).optional(),
+  notes: text(1_000).optional(),
+});
+export type GymPrefs = z.output<typeof gymPrefsSchema>;
+export const GYM_PREF_KEYS = ["goal", "equipment", "schedule", "likes", "dislikes", "injuries", "notes"] as const;
+
 export interface GymDto {
+  prefs: GymPrefs;
   exercises: ExerciseDto[];
   routines: RoutineDto[];
   /** The latest sessions, newest first. */

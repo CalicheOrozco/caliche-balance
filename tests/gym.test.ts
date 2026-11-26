@@ -126,6 +126,9 @@ describe("gym", () => {
     expect(active.days[0].items.map((i: { exerciseId: string }) => i.exerciseId)).toEqual([b.id]);
     expect(gym.workouts[0].exercises[0].name).toBe(press.name);
     expect(gym.bodyKg).toBeNull();
+    expect(gym.prefs).toEqual({});
+    expect((await agent.put("/api/gym/prefs").send({ goal: "Bajar grasa", injuries: "Rodilla izquierda", likes: "" })).body).toEqual({ goal: "Bajar grasa", injuries: "Rodilla izquierda", likes: "" });
+    expect((await agent.get("/api/gym")).body.prefs.injuries).toBe("Rodilla izquierda");
 
     // A routine with someone else's exercise, and someone else's data, are refused.
     const stranger = await signedIn("otro-gym");

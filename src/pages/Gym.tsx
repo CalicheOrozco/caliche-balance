@@ -10,6 +10,8 @@ import {
   type ExerciseInput,
   type ExerciseKind,
   type GymDto,
+  GYM_PREF_KEYS,
+  type GymPrefs,
   itemKcal,
   itemMinutes,
   type Muscle,
@@ -103,6 +105,7 @@ export function GymPage() {
   const refresh = useRefreshGym();
   const gym = useGym().data;
   const [view, setView] = useState<View>("day");
+  const [editingPrefs, setEditingPrefs] = useState(false);
   const [logging, setLogging] = useState<{ routine: RoutineDto; day: RoutineDay } | null>(null);
   const routineAction = useMutation({
     mutationFn: ({ id, action }: { id: string; action: "activate" | "archive" | "delete" }) =>
@@ -129,6 +132,16 @@ export function GymPage() {
   return (
     <div className="flex flex-col gap-3.5">
       {header}
+
+      <button type="button" onClick={() => setEditingPrefs(true)} className="flex items-center gap-3 rounded-3xl border border-line bg-surface p-4 text-left shadow-card">
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-[15px] font-extrabold">{t("gym.prefs")}</span>
+          <span className="line-clamp-2 text-xs font-semibold text-muted">
+            {GYM_PREF_KEYS.some((k) => gym.prefs[k]?.trim()) ? GYM_PREF_KEYS.flatMap((k) => (gym.prefs[k]?.trim() ? [gym.prefs[k]] : [])).join(" · ") : t("gym.prefsEmpty")}
+          </span>
+        </span>
+        <FiEdit2 size={16} className="shrink-0 text-muted" aria-label={t("gym.prefsEdit")} />
+      </button>
 
       {routine ? (
         <>
@@ -237,6 +250,7 @@ export function GymPage() {
         </details>
       )}
 
+      {editingPrefs && <PrefsModal prefs={gym.prefs} onClose={() => setEditingPrefs(false)} />}
       {logging && <LogModal routine={logging.routine} day={logging.day} byId={byId} bodyKg={gym.bodyKg} onClose={() => setLogging(null)} />}
     </div>
   );
@@ -630,6 +644,36 @@ export function ExercisePage() {
         </button>
       </div>
     </div>
+  );
+}
+
+/** Goals, likes and limits, which Claude reads before making a routine. */
+function PrefsModal({ prefs, onClose }: { prefs: GymPrefs; onClose: () => void }) {
+  const { t, te } = useI18n();
+  const refresh = useRefreshGym();
+  const [values, setValues] = useState<GymPrefs>(prefs);
+  const [problem, setProblem] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: () => api.saveGymPrefs(Object.fromEntries(GYM_PREF_KEYS.map((k) => [k, (values[k] ?? "").trim()]).filter(([, v]) => v))),
+    onSuccess: async () => {
+      await refresh();
+      onClose();
+    },
+    onError: (e) => setProblem(te(e)),
+  });
+  return (
+    <Modal title={t("gym.prefs")} onClose={onClose}>
+      <div className="mt-4 flex flex-col gap-4">
+        <p className="text-sm text-muted">{t("gym.prefsHint")}</p>
+        {GYM_PREF_KEYS.map((k) => (
+          <TextArea key={k} label={t(`gym.prefs.${k}`)} rows={k === "schedule" ? 1 : k === "equipment" ? 5 : 2} value={values[k] ?? ""} onChange={(v) => setValues({ ...values, [k]: v })} />
+        ))}
+        {problem && <p className="text-sm font-semibold text-bad-text">{problem}</p>}
+        <Button onClick={() => save.mutate()} disabled={save.isPending}>
+          {t("gym.prefsSave")}
+        </Button>
+      </div>
+    </Modal>
   );
 }
 

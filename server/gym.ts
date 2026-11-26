@@ -7,6 +7,8 @@ import {
   type ExerciseInput,
   exerciseInputSchema,
   type GymDto,
+  type GymPrefs,
+  gymPrefsSchema,
   type RoutineDto,
   type RoutineInput,
   routineInputSchema,
@@ -214,17 +216,24 @@ export async function bodyKgOf(c: Collections, userId: ObjectId): Promise<number
   return (await c.measurements.findOne({ userId }, { sort: { measuredAt: -1 } }))?.weightKg ?? null;
 }
 
+export async function setGymPrefs(c: Collections, userId: ObjectId, raw: unknown): Promise<GymPrefs> {
+  const prefs = gymPrefsSchema.parse(raw);
+  await c.users.updateOne({ _id: userId }, { $set: { gymPrefs: prefs } });
+  return prefs;
+}
+
 const RECENT_WORKOUTS = 30;
 
 /** Everything the gym screens need: exercises, routines (active first), the latest sessions and the body weight. */
 export async function gymOf(c: Collections, userId: ObjectId): Promise<GymDto> {
-  const [exercises, routines, workouts, bodyKg] = await Promise.all([
+  const [user, exercises, routines, workouts, bodyKg] = await Promise.all([
+    c.users.findOne({ _id: userId }, { projection: { gymPrefs: 1 } }),
     c.exercises.find({ userId }).sort({ name: 1 }).toArray(),
     c.routines.find({ userId }).sort({ active: -1, createdAt: -1 }).toArray(),
     c.workouts.find({ userId }).sort({ date: -1, time: -1, createdAt: -1 }).limit(RECENT_WORKOUTS).toArray(),
     bodyKgOf(c, userId),
   ]);
-  return { exercises: exercises.map(toExerciseDto), routines: routines.map(toRoutineDto), workouts: workouts.map(toWorkoutDto), bodyKg };
+  return { prefs: user?.gymPrefs ?? {}, exercises: exercises.map(toExerciseDto), routines: routines.map(toRoutineDto), workouts: workouts.map(toWorkoutDto), bodyKg };
 }
 
 // ---- HTTP -------------------------------------------------------------------------------------
@@ -249,6 +258,10 @@ export function gymRoutes({ collections, withUser }: { collections: () => Collec
 
   router.get("/gym", ...route(async (req, res) => {
     res.json(await gymOf(collections(), req.user!._id));
+  }));
+
+  router.put("/gym/prefs", ...route(async (req, res) => {
+    res.json(await setGymPrefs(collections(), req.user!._id, req.body));
   }));
 
   router.post("/gym/exercises", ...route(async (req, res) => {

@@ -225,6 +225,8 @@ describe("Claude connector (MCP)", () => {
     expect((await tool(access, "choose_week", { choices: [{ slotId: slot.id, recipeId: "0123456789abcdef01234567" }] })).isError).toBe(true);
 
     // A gym routine made by Claude with new exercises, read back with estimates, and a session logged.
+    await tool(access, "set_gym_preferences", { goal: "Bajar grasa", equipment: "Prensa de piernas\nMancuernas de 2 a 30 kg", dislikes: "Correr" });
+    expect((await tool(access, "get_gym")).data.preferences).toEqual({ goal: "Bajar grasa", equipment: "Prensa de piernas\nMancuernas de 2 a 30 kg", dislikes: "Correr" });
     const routine = await tool(access, "create_routine", {
       name: "Rutina de prueba",
       author: "claude",

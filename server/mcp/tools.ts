@@ -46,6 +46,7 @@ import {
   deleteWorkout,
   gymOf,
   GymProblem,
+  setGymPrefs,
   saveExercise,
   saveRoutine,
   toExerciseDto,
@@ -1095,7 +1096,7 @@ export function registerTools(server: McpServer, auth: AuthInfo | undefined, col
     {
       title: "Gym: routines, exercises and sessions",
       description:
-        "The person's gym: every routine (the active one first) with its training days, each exercise with sets, reps, weight, rest, estimated minutes and calories (from its MET and the person's latest weight), and each day's totals; every exercise with its muscles and part of the body; and the latest sessions logged. Read it before changing a routine, to reuse exercise ids.",
+        "The person's gym: their goals, likes and limits (read them before making or changing a routine), every routine (the active one first) with its training days, each exercise with sets, reps, weight, rest, estimated minutes and calories (from its MET and the person's latest weight), and each day's totals; every exercise with its muscles and part of the body; and the latest sessions logged. Read it before changing a routine, to reuse exercise ids.",
       inputSchema: {},
       annotations: READ,
     },
@@ -1103,6 +1104,7 @@ export function registerTools(server: McpServer, auth: AuthInfo | undefined, col
       const gym = await gymOf(ctx.c, ctx.user._id);
       const byId = new Map(gym.exercises.map((e) => [e.id, e]));
       return {
+        preferences: gym.prefs,
         bodyKg: gym.bodyKg,
         routines: gym.routines.map((r) => ({
           ...r,
@@ -1131,6 +1133,30 @@ export function registerTools(server: McpServer, auth: AuthInfo | undefined, col
         workouts: gym.workouts.slice(0, 10),
       };
     },
+  );
+
+  tool(
+    "set_gym_preferences",
+    {
+      title: "Save gym goals, likes and limits",
+      description:
+        "Replaces the person's gym preferences (send every field you want to keep). Update it when they tell you something new or send photos of their gym: the equipment you see, what they want to achieve, exercises or machines they like or dislike, injuries or pain, how many days and minutes they can train. Read them (get_gym) before every routine.",
+      inputSchema: {
+        goal: z.string().max(500).optional().describe("What they train for: lose fat, gain muscle, strength, health"),
+        equipment: z
+          .string()
+          .max(3_000)
+          .optional()
+          .describe("Every machine, bench, rack, cable and free weight they have, one per line, with weight ranges ('Mancuernas de 2 a 30 kg'); fill it from the photos of their gym and keep what was there"),
+        likes: z.string().max(1_000).optional().describe("Exercises, machines or styles they enjoy"),
+        dislikes: z.string().max(1_000).optional().describe("What they do not like or will not do"),
+        injuries: z.string().max(1_000).optional().describe("Injuries, pain or movements to avoid"),
+        schedule: z.string().max(300).optional().describe("Days a week and minutes per session they have"),
+        notes: z.string().max(1_000).optional().describe("Anything else: experience, the gym's hours, who they train with"),
+      },
+      annotations: WRITE,
+    },
+    async (args, ctx) => setGymPrefs(ctx.c, ctx.user._id, args),
   );
 
   tool(
@@ -1167,7 +1193,7 @@ export function registerTools(server: McpServer, auth: AuthInfo | undefined, col
     {
       title: "Create a gym routine",
       description:
-        "Creates a gym routine with its training days and the exercises of each, in order, with sets, reps, suggested weight and rest. When the person sends photos of their gym, use only the equipment you can see in them. Each exercise is an existing id from get_gym or a new exercise created on the way (see save_exercise: muscles, MET and a MuscleWiki link). Calories are estimated by the app; leave kcal out. By default it becomes the active routine and the previous one is archived (kept).",
+        "Creates a gym routine with its training days and the exercises of each, in order, with sets, reps, suggested weight and rest. Read get_gym's preferences first and follow them (goal, equipment, likes, dislikes, injuries, schedule). Use only the equipment listed there or seen in photos the person sends; save new equipment with set_gym_preferences. Each exercise is an existing id from get_gym or a new exercise created on the way (see save_exercise: muscles, MET and a MuscleWiki link). Calories are estimated by the app; leave kcal out. By default it becomes the active routine and the previous one is archived (kept).",
       inputSchema: { ...routineShape, activate: z.boolean().optional().describe("Default true") },
       annotations: WRITE,
     },
