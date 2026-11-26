@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, type ReactNode, useState } from "react";
-import { FiArrowDown, FiArrowUp, FiAward, FiCheck, FiChevronDown, FiChevronRight, FiGift, FiGrid, FiPlus, FiSliders, FiTarget } from "react-icons/fi";
+import { FiArrowDown, FiArrowUp, FiAward, FiCheck, FiChevronDown, FiChevronLeft, FiChevronRight, FiGift, FiGrid, FiPlus, FiSliders, FiTarget } from "react-icons/fi";
 import { Link } from "react-router";
 import { type Achievements, type ChallengeStatus, STREAK_UNLOCKS, type StreakUnlock, TARGETS } from "../../shared/achievements.ts";
 import { bodyFatOf } from "../../shared/composition.ts";
@@ -88,17 +88,23 @@ function useHealthDays(enabled: boolean) {
 }
 
 /** What Apple Health says about today: last night's sleep (with its score) and today's active calories. */
-function useToday(connected: boolean) {
+/** Sleep and movement of one day (today unless another is given), with the days that have data. */
+function useToday(connected: boolean, date = dayKey(Date.now())) {
   const days = useHealthDays(connected).data ?? [];
-  const today = dayKey(Date.now());
-  const index = days.findIndex((d) => d.date === today);
+  const index = days.findIndex((d) => d.date === date);
   const day: HealthDayDto | undefined = days[index];
   // A night belongs to the day you woke up, so today's entry holds last night.
   const night = day?.sleep ?? null;
   const before = days.slice(0, Math.max(index, 0)).flatMap((d) => (d.sleep ? [d.sleep] : []));
   const sleepScore = night ? sleepScoreOf(night, before, Intl.DateTimeFormat().resolvedOptions().timeZone) : null;
-  return { night, sleepScore, activeKcal: day?.activeKcal ?? null };
+  return { night, sleepScore, activeKcal: day?.activeKcal ?? null, firstDay: days[0]?.date ?? null };
 }
+
+/** The day before or after a YYYY-MM-DD day. */
+const shiftKey = (date: string, by: number) => {
+  const [y, m, d] = date.split("-").map(Number);
+  return dayKey(new Date(y!, m! - 1, d! + by));
+};
 
 /** The first streak reward still locked. */
 function nextUnlock(best: number): { key: StreakUnlock; days: number } | null {
@@ -163,27 +169,53 @@ function BalanceCard({
   connected: boolean;
   achievements: Achievements | undefined;
 }) {
-  const { t, tf } = useI18n();
+  const { t, tf, locale } = useI18n();
   const f = useFormat();
-  const today = useToday(connected);
+  const todayKey = dayKey(Date.now());
+  const [date, setDate] = useState(todayKey);
+  const isToday = date === todayKey;
+  const today = useToday(connected, date);
   const latest = measurements[0]!;
-  // Weigh-ins without bare feet only have weight; the score comes from the newest full one.
-  const body = scoreOf(profile, measurements.find(isFull) ?? latest).score;
+  // Weigh-ins without bare feet only have weight; the score comes from the newest full one up to that day.
+  const upTo = measurements.filter((m) => dayKey(m.measuredAt) <= date);
+  const reading = upTo.find(isFull) ?? upTo[0];
+  const body = reading ? scoreOf(profile, reading).score : null;
+  // Back to the first day with a weigh-in or with Apple Health data.
+  const oldest = dayKey(measurements[measurements.length - 1]!.measuredAt);
+  const firstDay = today.firstDay && today.firstDay < oldest ? today.firstDay : oldest;
 
   const parts: { key: MessageKey; score: number; ring: string; dot: string }[] = [];
   if (today.activeKcal !== null) {
     parts.push({ key: "home.partMove", score: Math.min(Math.round((today.activeKcal / MOVE_KCAL) * 100), 100), ring: "stroke-hero-a", dot: "bg-hero-a" });
   }
   if (today.sleepScore) parts.push({ key: "home.partSleep", score: today.sleepScore.score, ring: "stroke-hero-b", dot: "bg-hero-b" });
-  parts.push({ key: "home.partBody", score: body, ring: "stroke-hero-c", dot: "bg-hero-c" });
-  const score = Math.round(parts.reduce((sum, p) => sum + p.score, 0) / parts.length);
-  const verdict: MessageKey = score >= 85 ? "home.balanceGreat" : score >= 70 ? "home.balanceGood" : score >= 50 ? "home.balanceOk" : "home.balanceLow";
+  if (body !== null) parts.push({ key: "home.partBody", score: body, ring: "stroke-hero-c", dot: "bg-hero-c" });
+  const score = parts.length ? Math.round(parts.reduce((sum, p) => sum + p.score, 0) / parts.length) : null;
+  const verdict: MessageKey | null =
+    score === null ? null : score >= 85 ? "home.balanceGreat" : score >= 70 ? "home.balanceGood" : score >= 50 ? "home.balanceOk" : "home.balanceLow";
+  const [y, m, d] = date.split("-").map(Number);
+  const dayLabel = isToday
+    ? t("food.today")
+    : date === shiftKey(todayKey, -1)
+      ? t("food.yesterday")
+      : new Date(y!, m! - 1, d!).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" });
 
-  // One sentence per thing we actually know about today.
+  // One sentence per thing we actually know about that day.
   const tips: string[] = [];
-  if (today.night) tips.push(tf("home.tipSlept", { sleep: hoursText(today.night.asleepMin) }));
+  if (today.night) tips.push(tf(isToday ? "home.tipSlept" : "home.tipSleptPast", { sleep: hoursText(today.night.asleepMin) }));
+  if (!isToday) {
+    if (today.activeKcal !== null) {
+      tips.push(
+        today.activeKcal >= MOVE_KCAL
+          ? tf("home.tipKcalPastDone", { target: f.number(MOVE_KCAL, 0) })
+          : tf("home.tipKcalPastShort", { kcal: f.number(MOVE_KCAL - today.activeKcal, 0), target: f.number(MOVE_KCAL, 0) }),
+      );
+    }
+    if (body !== null) tips.push(t("home.tipPastBody"));
+    if (tips.length === 0) tips.push(t("home.tipPastNone"));
+  }
   const best = achievements?.streak.best ?? 0;
-  const trend = best >= STREAK_UNLOCKS.trend ? trendNow(weightTrend(measurements)) : null;
+  const trend = isToday && best >= STREAK_UNLOCKS.trend ? trendNow(weightTrend(measurements)) : null;
   if (trend?.perWeekKg != null) {
     const delta = fromKilograms(Math.abs(trend.perWeekKg), profile.unit);
     tips.push(
@@ -192,34 +224,46 @@ function BalanceCard({
         : tf(trend.perWeekKg < 0 ? "home.tipTrendDown" : "home.tipTrendUp", { delta: `${f.number(delta)} ${profile.unit}` }),
     );
   }
-  if (today.activeKcal !== null) {
+  if (isToday && today.activeKcal !== null) {
     tips.push(
       today.activeKcal >= MOVE_KCAL
         ? tf("home.tipKcalDone", { target: f.number(MOVE_KCAL, 0) })
         : tf("home.tipKcalLeft", { kcal: f.number(MOVE_KCAL - today.activeKcal, 0), target: f.number(MOVE_KCAL, 0) }),
     );
   }
-  if (tips.length === 0) tips.push(dayKey(latest.measuredAt) === dayKey(Date.now()) ? t("home.tipWeighed") : t("home.tipWeighIn"));
+  if (tips.length === 0) tips.push(dayKey(latest.measuredAt) === todayKey ? t("home.tipWeighed") : t("home.tipWeighIn"));
   if (!connected) tips.push(t("home.balanceConnect"));
+  const arrow = "flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-hero-track transition active:scale-95 disabled:opacity-30";
 
   return (
     <section className="flex flex-col gap-4 rounded-[28px] bg-hero p-5 text-hero-ink">
+      <div className="-mx-1 -mt-1 flex items-center gap-2">
+        <button type="button" aria-label={t("dayPrev")} disabled={date <= firstDay} onClick={() => setDate(shiftKey(date, -1))} className={arrow}>
+          <FiChevronLeft size={20} strokeWidth={2.4} aria-hidden />
+        </button>
+        <span className="min-w-0 flex-1 truncate text-center text-[15px] font-extrabold first-letter:uppercase" aria-live="polite">
+          {dayLabel}
+        </span>
+        <button type="button" aria-label={t("dayNext")} disabled={isToday} onClick={() => setDate(shiftKey(date, 1))} className={arrow}>
+          <FiChevronRight size={20} strokeWidth={2.4} aria-hidden />
+        </button>
+      </div>
       <div className="flex items-center gap-4.5">
         <Rings
           rings={parts.map((p) => ({ fraction: p.score / 100, className: p.ring }))}
           size={132}
           stroke={9}
           trackClass="stroke-hero-track"
-          label={tf("home.balanceAria", { score, parts: parts.map((p) => `${t(p.key)} ${p.score}`).join(", ") })}
+          label={tf("home.balanceAria", { score: score ?? "-", parts: parts.map((p) => `${t(p.key)} ${p.score}`).join(", ") })}
         >
           <span className="text-[26px] leading-7 font-extrabold" aria-hidden>
-            {score}
+            {score ?? "-"}
           </span>
         </Rings>
         <div className="flex min-w-0 flex-1 flex-col gap-2.5">
           <div className="flex flex-col">
-            <span className="text-[13px] font-bold text-hero-muted">{t("home.balanceTitle")}</span>
-            <span className="text-xl leading-6 font-extrabold">{t(verdict)}</span>
+            <span className="text-[13px] font-bold text-hero-muted">{t(isToday ? "home.balanceTitle" : "home.balanceTitleDay")}</span>
+            <span className="text-xl leading-6 font-extrabold">{verdict ? t(verdict) : "-"}</span>
           </div>
           {parts.map((p) => (
             <div key={p.key} className="flex items-center gap-2 text-[13px] font-bold" aria-hidden>
