@@ -15,6 +15,13 @@ const grams = z.number().finite().min(0).max(1_000).nullable().optional();
 /** Quantity, unit and item apart; no quantity for "al gusto". */
 export const ingredientSchema = portionItemSchema;
 
+/** A link to the recipe somewhere else (Calichef, a video); the name is optional. */
+export const recipeLinkSchema = z.object({
+  url: z.string().trim().max(1_000).regex(/^https:\/\//, "https-only"),
+  label: text(60).nullable().optional(),
+});
+export type RecipeLink = { url: string; label: string | null };
+
 export const recipeInputSchema = z.object({
   title: text(120).min(1),
   emoji: text(16).nullable().optional(),
@@ -26,6 +33,7 @@ export const recipeInputSchema = z.object({
     .regex(/^https:\/\//, "https-only")
     .nullable()
     .optional(),
+  links: z.array(recipeLinkSchema).max(5).optional(),
   servings: z.number().finite().min(0.5).max(100),
   /** Per serving. */
   kcal: z.number().finite().min(0).max(10_000),
@@ -52,6 +60,7 @@ export interface RecipeDto {
   title: string;
   emoji: string | null;
   imageUrl: string | null;
+  links: RecipeLink[];
   servings: number;
   kcal: number;
   proteinG: number | null;

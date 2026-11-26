@@ -871,7 +871,7 @@ export function registerTools(server: McpServer, auth: AuthInfo | undefined, col
     {
       title: "Save a recipe",
       description:
-        "Creates a recipe, or replaces one when id is given (send every field). Calories and macros are per serving. Ingredients go with quantity, unit and item apart ('200', 'g', 'pechuga de pollo'; no quantity for 'sal al gusto') so the shopping list can add them up; use g, kg, ml, l, pz, taza, cda or cdita. portion is what one serving puts on the plate, in the same form (often cooked amounts, as a nutritionist writes them: '150', 'g', 'salmón'; '1', 'taza', 'arroz cocido'); without it the app divides the ingredients by the servings. Fill it whenever the plan gives exact portions. imageUrl must be an https link to a picture; emoji is shown when there is none.",
+        "Creates a recipe, or replaces one when id is given (send every field). Calories and macros are per serving. Ingredients go with quantity, unit and item apart ('200', 'g', 'pechuga de pollo'; no quantity for 'sal al gusto') so the shopping list can add them up; use g, kg, ml, l, pz, taza, cda or cdita. portion is what one serving puts on the plate, in the same form (often cooked amounts, as a nutritionist writes them: '150', 'g', 'salmón'; '1', 'taza', 'arroz cocido'); without it the app divides the ingredients by the servings. Fill it whenever the plan gives exact portions. imageUrl must be an https link to a picture; emoji is shown when there is none. links are up to 5 https links to the recipe elsewhere (the person's Calichef page, a video), each with a short label such as 'Calichef'; send the ones already there to keep them.",
       inputSchema: { id: objectId.optional(), recipe: recipeInputSchema },
       annotations: WRITE,
     },

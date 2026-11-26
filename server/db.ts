@@ -1,5 +1,5 @@
 import { type Collection, type Db, MongoClient, type ObjectId } from "mongodb";
-import type { DietPrefs, Ingredient, PlanAuthor, PlanSlot } from "../shared/diet.ts";
+import type { DietPrefs, Ingredient, PlanAuthor, PlanSlot, RecipeLink } from "../shared/diet.ts";
 import type { FoodSource, Meal, PortionItem } from "../shared/food.ts";
 import type { LabResult } from "../shared/labs.ts";
 import type { HealthAttempt, HealthMetric, HealthPart, HealthSymptom, SleepSummary } from "../shared/health.ts";
@@ -166,6 +166,8 @@ export interface RecipeDoc {
   title: string;
   emoji: string | null;
   imageUrl: string | null;
+  /** Missing on recipes saved before links existed. */
+  links?: RecipeLink[];
   servings: number;
   kcal: number;
   proteinG: number | null;

@@ -82,6 +82,14 @@ describe("diet", () => {
         portion: [{ qty: 150, unit: "g", item: "Salmón" }, { qty: 1, unit: "taza", item: "Arroz cocido" }, { item: "Limón" }],
       })
     ).body;
+    expect(a.links).toEqual([]);
+    const linked = await agent.post("/api/diet/recipes").send({ ...avena, links: [{ url: "https://calichef.example/avena", label: "Calichef" }, { url: "https://video.example/v" }] });
+    expect(linked.body.links).toEqual([
+      { url: "https://calichef.example/avena", label: "Calichef" },
+      { url: "https://video.example/v", label: null },
+    ]);
+    expect((await agent.post("/api/diet/recipes").send({ ...avena, links: [{ url: "http://inseguro.example" }] })).status).toBe(400);
+    await agent.delete(`/api/diet/recipes/${linked.body.id}`);
     expect(salmon.portion).toEqual([
       { qty: 150, unit: "g", item: "Salmón" },
       { qty: 1, unit: "taza", item: "Arroz cocido" },
