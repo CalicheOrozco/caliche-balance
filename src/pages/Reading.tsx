@@ -175,7 +175,7 @@ export function ReadingPage({ profile, measurements }: { profile: ProfileDto; me
     .filter((m) => new Date(m.measuredAt).getTime() <= at && (m.id === reading.id || isFull(m)))
     .slice(0, 10)
     .reverse()
-    .map((m) => scoreOf(profile, m).score);
+    .map((m) => ({ t: new Date(m.measuredAt).getTime(), v: scoreOf(profile, m).score }));
   const healthy = healthyWeightRange(profile.heightCm);
   const xiaomiLine = (value: string | null) => (compare && value !== null ? tf("reportXiaomi", { value }) : null);
   const others = [
@@ -308,7 +308,7 @@ export function ReadingPage({ profile, measurements }: { profile: ProfileDto; me
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <p className="text-[15px] font-extrabold">{t("bodyScoreTitle")}</p>
           {compare && reading.bodyScore !== null && <p className="text-xs font-semibold text-muted">{tf("bodyScoreXiaomi", { score: f.number(reading.bodyScore, 0) })}</p>}
-          {scoreTrend.length > 1 && <Spark values={scoreTrend} height={32} />}
+          {scoreTrend.length > 1 && <Spark points={scoreTrend} format={(n) => f.number(n, 0)} height={32} />}
         </div>
       </Card>
 

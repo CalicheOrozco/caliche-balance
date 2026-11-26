@@ -247,7 +247,7 @@ function BodyCharts({ profile, measurements, goals, mode }: Props & { mode: "tre
           <span className="text-2xl leading-7 font-extrabold tracking-[-0.02em]">{f.number(last.v, digits)}</span>
           {valueUnit && <span className="text-[13px] font-bold text-muted">{valueUnit}</span>}
         </p>
-        <Spark values={points.map((p) => p.v)} />
+        <Spark points={points} format={(n) => `${f.number(n, digits)}${valueUnit ? ` ${valueUnit}` : ""}`} />
         {delta !== null && (
           <p className={`text-xs font-bold ${tone}`}>{tf("body.inPeriod", { value: `${signed(delta, (n) => f.number(n, digits))}${valueUnit ? ` ${valueUnit}` : ""}`, period })}</p>
         )}
@@ -431,9 +431,10 @@ function BodyCharts({ profile, measurements, goals, mode }: Props & { mode: "tre
             height={170}
             area
             lines={[
-              { points: weights, kind: "caliche" },
-              ...(trendUnlocked ? [{ points: column("trend"), kind: "trend" as const }] : []),
+              { points: weights, kind: "caliche", label: t("body.lineWeighed") },
+              ...(trendUnlocked ? [{ points: column("trend"), kind: "trend" as const, label: t("body.lineReal") }] : []),
             ]}
+            formatValue={(n) => `${f.number(n)} ${unit}`}
             goal={goals.weight ? fromKilograms(goals.weight.targetKg, unit) : null}
             goalLabel={goals.weight ? tf("body.goalLabel", { value: f.number(fromKilograms(goals.weight.targetKg, unit), 0) }) : undefined}
             formatTick={(n) => f.number(n, 0)}
@@ -469,7 +470,8 @@ function BodyCharts({ profile, measurements, goals, mode }: Props & { mode: "tre
           <LineChartSvg
             label={tf("body.fatChartLabel", { period })}
             height={150}
-            lines={[{ points: fatC, kind: "caliche" }, ...(compare ? [{ points: fatX, kind: "xiaomi" as const }] : [])]}
+            lines={[{ points: fatC, kind: "caliche", label: "Caliche" }, ...(compare ? [{ points: fatX, kind: "xiaomi" as const, label: "Xiaomi" }] : [])]}
+            formatValue={(n) => `${f.number(n)} %`}
             band={{ min: fatHealthy.min!, max: fatHealthy.max! }}
             goal={goals.bodyFat?.targetPct ?? null}
             goalLabel={goals.bodyFat ? tf("body.goalLabel", { value: `${f.number(goals.bodyFat.targetPct, 0)} %` }) : undefined}

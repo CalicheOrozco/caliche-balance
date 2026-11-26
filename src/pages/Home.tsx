@@ -27,6 +27,7 @@ import { api, useAchievementsQuery } from "../api.ts";
 import { localIso, spentOf, useFood } from "../foodData.ts";
 import { FlameIcon, BulbIcon } from "../icons.tsx";
 import { type MessageKey, useI18n } from "../i18n.tsx";
+import { ScrubLabel, useScrub } from "../charts.tsx";
 import { ReportCard } from "../reports.tsx";
 import {
   Avatar,
@@ -303,6 +304,13 @@ function WeightChart({ measurements, unit, trendUnlocked }: { measurements: Meas
   // The trend runs over the whole history so the first days of the window are already smoothed.
   const all = weightTrend(measurements);
   const shown = all.filter((p) => p.time >= start);
+  // The scale is worked out below; the touch handlers only use it later, once it is set.
+  let xOf = (_time: number) => 0;
+  const scrub = useScrub(
+    shown.map((p) => ({ t: p.time, kg: p.weightKg, trendKg: p.trendKg })),
+    (time) => xOf(time),
+    348,
+  );
   if (shown.length < 2) return null;
   const raw = shown.map((p) => ({ time: p.time, value: toUnit(p.weightKg) }));
   const line = trendUnlocked ? shown.map((p) => ({ time: p.time, value: toUnit(p.trendKg) })) : raw;
@@ -319,6 +327,9 @@ function WeightChart({ measurements, unit, trendUnlocked }: { measurements: Meas
   const hi = Math.ceil(Math.max(...values) / step) * step + step / 2;
   const x = (time: number) => Math.round(((time - start) / (end - start)) * W * 10) / 10;
   const y = (v: number) => Math.round((10 + ((hi - v) / (hi - lo)) * (H - 20)) * 10) / 10;
+  xOf = x;
+  const picked = scrub.picked;
+  const kg = (n: number) => `${f.number(toUnit(n))} ${unit}`;
   const path = line.map((p, i) => `${i ? "L" : "M"}${x(p.time)} ${y(p.value)}`).join(" ");
   const area = `${path} L${x(last.time)} ${H} L${x(line[0]!.time)} ${H} Z`;
   const grid: number[] = [];
@@ -341,8 +352,16 @@ function WeightChart({ measurements, unit, trendUnlocked }: { measurements: Meas
         });
 
   return (
-    <div className="mt-3.5">
-      <svg viewBox="0 0 348 150" width="100%" role="img" aria-label={aria} className="block overflow-visible">
+    <div className="relative mt-3.5">
+      {picked && (
+        <ScrubLabel
+          x={x(picked.t)}
+          viewWidth={348}
+          date={picked.t}
+          rows={trendUnlocked ? [{ label: t("body.lineWeighed"), value: kg(picked.kg) }, { label: t("body.lineReal"), value: kg(picked.trendKg) }] : [{ value: kg(picked.kg) }]}
+        />
+      )}
+      <svg viewBox="0 0 348 150" width="100%" role="img" aria-label={aria} className="block cursor-crosshair overflow-visible" {...scrub.handlers}>
         {projected !== null && <rect x={split + 4} y={0} width={W - split - 4} height={H} rx={10} className="fill-surface-2" />}
         {grid.map((v) => (
           <g key={v}>
@@ -367,6 +386,13 @@ function WeightChart({ measurements, unit, trendUnlocked }: { measurements: Meas
         )}
         <circle cx={x(last.time)} cy={y(last.value)} r={9} className="fill-brand-soft" />
         <circle cx={x(last.time)} cy={y(last.value)} r={5} strokeWidth={2} className="fill-brand stroke-surface" />
+        {picked && (
+          <>
+            <line x1={x(picked.t)} x2={x(picked.t)} y1={0} y2={H} strokeWidth={1} className="stroke-muted" />
+            <circle cx={x(picked.t)} cy={y(toUnit(picked.kg))} r={4} strokeWidth={2} className="fill-ink-2 stroke-surface" />
+            {trendUnlocked && <circle cx={x(picked.t)} cy={y(toUnit(picked.trendKg))} r={5} strokeWidth={2} className="fill-brand stroke-surface" />}
+          </>
+        )}
       </svg>
       <div className="relative mt-0.5 h-4 w-[91.4%] text-[11px] font-semibold text-muted" aria-hidden>
         {ticks.map((tick, i) => (

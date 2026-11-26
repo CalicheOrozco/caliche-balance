@@ -8,7 +8,7 @@ import { ageAt } from "../../shared/reference.ts";
 import { fromKilograms, type MeasurementDto, type UserDto } from "../../shared/schemas.ts";
 import { api, useMeasurements } from "../api.ts";
 import { AppleHealthCard, HealthTodayCard, lastActiveIndex, nightScore, SleepCard, useHealthDays } from "../appleHealth.tsx";
-import { type Row, type Series, TrendChart } from "../charts.tsx";
+import { type Row, type Series, Spark, TrendChart } from "../charts.tsx";
 import { type MessageKey, useI18n } from "../i18n.tsx";
 import { DatePicker } from "../DatePicker.tsx";
 import { BulbIcon } from "../icons.tsx";
@@ -214,21 +214,6 @@ function StepsCard({ days, goal, todayIso }: { days: HealthDayDto[]; goal: numbe
   );
 }
 
-/** A small line of the values over time, scaled to fill the box. */
-function Sparkline({ values }: { values: number[] }) {
-  if (values.length < 2) return null;
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const d = values
-    .map((v, i) => `${i ? "L" : "M"}${((i / (values.length - 1)) * 128).toFixed(1)} ${(4 + ((max - v) / (max - min || 1)) * 28).toFixed(1)}`)
-    .join(" ");
-  return (
-    <svg viewBox="0 0 128 36" preserveAspectRatio="none" className="block h-9 w-full overflow-visible" aria-hidden>
-      <path d={d} fill="none" stroke="var(--brand)" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
-
 /** Resting heart rate or heart rate variability: the day's value, its line and how it changed. */
 function HeartCard({ days, metric, unit, lowerIsBetter }: { days: HealthDayDto[]; metric: "restingHr" | "hrvMs"; unit: string; lowerIsBetter: boolean }) {
   const { t, tf } = useI18n();
@@ -247,7 +232,7 @@ function HeartCard({ days, metric, unit, lowerIsBetter }: { days: HealthDayDto[]
         <span className="text-[26px] leading-7.5 font-extrabold">{f.number(last.v, 0)}</span>
         <span className="text-[13px] font-bold text-muted">{unit}</span>
       </p>
-      <Sparkline values={points.map((p) => p.v)} />
+      <Spark points={points.map((p) => ({ t: Date.parse(`${p.date}T12:00:00`), v: p.v }))} format={(n) => `${f.number(n, 0)} ${unit}`} height={36} />
       {change !== null && (
         <p className={`text-xs font-bold ${good ? "text-good-text" : "text-ink-2"}`}>
           {tf("act.change", { delta: `${signed(change, (n) => f.number(n, 0))} ${unit}`, date: f.date(`${points[0]!.date}T12:00:00`) })}

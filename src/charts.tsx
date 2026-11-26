@@ -1,3 +1,4 @@
+import { type PointerEvent, useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useI18n } from "./i18n.tsx";
 import { Card, signed } from "./ui.tsx";
@@ -187,6 +188,59 @@ export function TrendChart({
   );
 }
 
+/**
+ * Picking a point of a hand-drawn chart by touching it, dragging a finger sideways across it, or
+ * hovering it with a mouse. A touch keeps its point after the finger lifts, so it can be read; a
+ * mouse lets go when it leaves. Vertical swipes still scroll the page (touch-action: pan-y).
+ */
+export function useScrub<P extends { t: number }>(points: P[], toX: (t: number) => number, viewWidth: number) {
+  const [picked, setPicked] = useState<P | null>(null);
+  const pick = (e: PointerEvent<SVGSVGElement>) => {
+    if (points.length === 0) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const at = ((e.clientX - box.left) / box.width) * viewWidth;
+    let best = points[0]!;
+    for (const p of points) if (Math.abs(toX(p.t) - at) < Math.abs(toX(best.t) - at)) best = p;
+    setPicked(best);
+  };
+  const handlers = {
+    onPointerDown: pick,
+    onPointerMove: (e: PointerEvent<SVGSVGElement>) => {
+      if (e.pointerType === "mouse" || e.buttons) pick(e);
+    },
+    onPointerLeave: (e: PointerEvent<SVGSVGElement>) => {
+      if (e.pointerType === "mouse") setPicked(null);
+    },
+    style: { touchAction: "pan-y" } as const,
+  };
+  return { picked, handlers };
+}
+
+/** The picked point's date and values, floating over the chart at its place. */
+export function ScrubLabel({ x, viewWidth, date, rows }: { x: number; viewWidth: number; date: number; rows: { label?: string; value: string }[] }) {
+  const { locale } = useI18n();
+  const d = new Date(date);
+  const left = (x / viewWidth) * 100;
+  const shift = left < 18 ? "0%" : left > 82 ? "-100%" : "-50%";
+  return (
+    <div
+      className="pointer-events-none absolute top-0 z-10 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-xs whitespace-nowrap text-ink shadow-card"
+      style={{ left: `${left}%`, transform: `translate(${shift}, -100%)` }}
+      aria-live="polite"
+    >
+      <p className="font-bold text-ink-2">
+        {d.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" })}
+      </p>
+      {rows.map((r, i) => (
+        <p key={i} className="font-semibold text-ink-2">
+          {r.label && `${r.label}: `}
+          <strong className="text-[15px] font-extrabold text-ink">{r.value}</strong>
+        </p>
+      ))}
+    </div>
+  );
+}
+
 /** One point of a hand-drawn line: time in ms and value. */
 export interface LinePoint {
   t: number;
@@ -219,9 +273,11 @@ export function LineChartSvg({
   area = false,
   height = 160,
   formatTick,
+  formatValue = formatTick,
   label,
 }: {
-  lines: { points: LinePoint[]; kind: Series["kind"] }[];
+  /** `label` names the line in the readout of a touched point. */
+  lines: { points: LinePoint[]; kind: Series["kind"]; label?: string }[];
   band?: { min: number; max: number } | null;
   goal?: number | null;
   goalLabel?: string;
@@ -229,12 +285,18 @@ export function LineChartSvg({
   area?: boolean;
   height?: number;
   formatTick: (n: number) => string;
+  /** A touched point's value, with its unit; the tick format when not given. */
+  formatValue?: (n: number) => string;
   /** What the chart shows, for screen readers. */
   label: string;
 }) {
   const { locale } = useI18n();
   const drawn = lines.filter((l) => l.points.length > 0);
   const all = drawn.flatMap((l) => l.points);
+  const t0 = Math.min(...all.map((p) => p.t));
+  const t1 = Math.max(...all.map((p) => p.t));
+  const x = (t: number) => Math.round(((t - t0) / (t1 - t0 || 1)) * PLOT_W * 10) / 10;
+  const scrub = useScrub(drawn[0]?.points ?? [], x, W);
   if (all.length < 2) return null;
   const values = all.map((p) => p.v);
   let lo = Math.min(...values, ...(goal === null ? [] : [goal]));
@@ -249,9 +311,6 @@ export function LineChartSvg({
   hi += pad;
   const top = 10;
   const bottom = height - 10;
-  const t0 = Math.min(...all.map((p) => p.t));
-  const t1 = Math.max(...all.map((p) => p.t));
-  const x = (t: number) => Math.round(((t - t0) / (t1 - t0 || 1)) * PLOT_W * 10) / 10;
   const y = (v: number) => Math.round((top + ((hi - v) / (hi - lo)) * (bottom - top)) * 10) / 10;
   const path = (points: LinePoint[]) =>
     [...points]
@@ -273,9 +332,18 @@ export function LineChartSvg({
   const goalW = goalLabel ? goalLabel.length * 6.6 + 18 : 0;
   // The label sits above the goal line, or under it when the line is near the top.
   const goalBoxY = goalY === null ? 0 : goalY - 26 < 0 ? goalY + 6 : goalY - 26;
+  const picked = scrub.picked;
+  // Every line's value at the touched time: the same day when it has one, or its closest point.
+  const pickedRows = picked
+    ? drawn.map((l) => {
+        const p = l.points.reduce((best, q) => (Math.abs(q.t - picked.t) < Math.abs(best.t - picked.t) ? q : best));
+        return { label: drawn.length > 1 ? l.label : undefined, value: formatValue(p.v), p };
+      })
+    : [];
   return (
-    <figure className="mt-3">
-      <svg viewBox={`0 0 ${W} ${height}`} className="block h-auto w-full overflow-visible" role="img" aria-label={label}>
+    <figure className="relative mt-3">
+      {picked && <ScrubLabel x={x(picked.t)} viewWidth={W} date={picked.t} rows={pickedRows} />}
+      <svg viewBox={`0 0 ${W} ${height}`} className="block h-auto w-full cursor-crosshair overflow-visible" role="img" aria-label={label} {...scrub.handlers}>
         {band && (
           <rect
             x={0}
@@ -322,6 +390,14 @@ export function LineChartSvg({
           />
         ))}
         <circle cx={x(last.t)} cy={y(last.v)} r={5} fill="var(--brand)" stroke="var(--surface)" strokeWidth={2} />
+        {picked && (
+          <>
+            <line x1={x(picked.t)} x2={x(picked.t)} y1={top} y2={bottom} stroke="var(--muted)" strokeWidth={1} />
+            {pickedRows.map((r, i) => (
+              <circle key={i} cx={x(r.p.t)} cy={y(r.p.v)} r={4.5} fill={drawn[i]!.kind === "caliche" ? "var(--brand)" : SERIES_STYLE[drawn[i]!.kind].stroke} stroke="var(--surface)" strokeWidth={2} />
+            ))}
+          </>
+        )}
       </svg>
       <figcaption className="mt-0.5 flex justify-between text-[11px] font-semibold text-muted" style={{ width: `${(PLOT_W / W) * 100}%` }}>
         {ticks.map((ms) => (
@@ -332,17 +408,47 @@ export function LineChartSvg({
   );
 }
 
-/** A tiny line with no axes, for the small cards. */
-export function Spark({ values, width = 128, height = 40 }: { values: number[]; width?: number; height?: number }) {
-  if (values.length < 2) return <div style={{ height }} aria-hidden />;
-  const lo = Math.min(...values);
-  const hi = Math.max(...values);
-  const d = values
-    .map((v, i) => `${i ? "L" : "M"}${Math.round((i * width) / (values.length - 1))} ${Math.round(4 + ((hi - v) / (hi - lo || 1)) * (height - 8))}`)
-    .join(" ");
+/**
+ * A tiny line with no axes, for the small cards. With `points` (each value's time) and `format`,
+ * a touch shows that point's date and value.
+ */
+export function Spark({
+  values,
+  points,
+  format,
+  width = 128,
+  height = 40,
+}: {
+  values?: number[];
+  points?: LinePoint[];
+  format?: (n: number) => string;
+  width?: number;
+  height?: number;
+}) {
+  const vs = points ? points.map((p) => p.v) : (values ?? []);
+  // Evenly spaced, as before: the line's shape, not the calendar.
+  const indexed = vs.map((v, i) => ({ t: i, v }));
+  const x = (i: number) => Math.round((i * width) / Math.max(vs.length - 1, 1));
+  const scrub = useScrub(indexed, x, width);
+  if (vs.length < 2) return <div style={{ height }} aria-hidden />;
+  const lo = Math.min(...vs);
+  const hi = Math.max(...vs);
+  const y = (v: number) => Math.round(4 + ((hi - v) / (hi - lo || 1)) * (height - 8));
+  const d = vs.map((v, i) => `${i ? "L" : "M"}${x(i)} ${y(v)}`).join(" ");
+  const live = points && format;
+  const picked = live ? scrub.picked : null;
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="block h-auto w-full overflow-visible" aria-hidden>
-      <path d={d} fill="none" stroke="var(--brand)" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    <div className="relative">
+      {picked && <ScrubLabel x={x(picked.t)} viewWidth={width} date={points![picked.t]!.t} rows={[{ value: format!(picked.v) }]} />}
+      <svg viewBox={`0 0 ${width} ${height}`} className={`block h-auto w-full overflow-visible ${live ? "cursor-crosshair" : ""}`} aria-hidden {...(live ? scrub.handlers : {})}>
+        <path d={d} fill="none" stroke="var(--brand)" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+        {picked && (
+          <>
+            <line x1={x(picked.t)} x2={x(picked.t)} y1={0} y2={height} stroke="var(--muted)" strokeWidth={1} />
+            <circle cx={x(picked.t)} cy={y(picked.v)} r={4} fill="var(--brand)" stroke="var(--surface)" strokeWidth={2} />
+          </>
+        )}
+      </svg>
+    </div>
   );
 }
