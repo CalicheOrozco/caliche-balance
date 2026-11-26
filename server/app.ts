@@ -37,6 +37,7 @@ import { asyncRoute, clientIp, fieldProblems, hitRateLimit, isCronRequest, peekR
 import { type ZeppClient, ZeppError, zeppClient } from "./zepp.ts";
 import { deleteZeppDataFor, zeppRoutes } from "./zeppRoutes.ts";
 import { dietRoutes } from "./diet.ts";
+import { gymRoutes } from "./gym.ts";
 
 export interface AppOptions {
   /** Resolves the database lazily so a cold serverless start connects on first request. */
@@ -267,6 +268,9 @@ export function createApp({ getCollections, secureCookies, zepp = zeppClient, cr
         collections.recipes.deleteMany({ userId }),
         collections.dietPlans.deleteMany({ userId }),
         collections.dietWeeks.deleteMany({ userId }),
+        collections.exercises.deleteMany({ userId }),
+        collections.routines.deleteMany({ userId }),
+        collections.workouts.deleteMany({ userId }),
         collections.oauthTokens.deleteMany({ userId }),
         collections.oauthCodes.deleteMany({ userId }),
       ]);
@@ -526,6 +530,7 @@ export function createApp({ getCollections, secureCookies, zepp = zeppClient, cr
   router.use(zeppRoutes({ collections: () => collections, withUser, zepp, cronSecret, push }));
   router.use(appleHealthRoutes({ collections: () => collections, withUser, push }));
   router.use(dietRoutes({ collections: () => collections, withUser }));
+  router.use(gymRoutes({ collections: () => collections, withUser }));
 
   app.use("/api", router);
 

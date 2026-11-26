@@ -205,6 +205,17 @@ La pestaña **Comida** tiene tres secciones: **Registro** (lo que comes), **Diet
 
 La lógica vive en `server/diet.ts`, compartida por la API (`/api/diet/...`) y el conector, así que las reglas son las mismas en los dos.
 
+## Gym
+
+**Actividad** tiene dos secciones: **Resumen** (lo de Apple Salud) y **Gym**. La rutina la arma Claude con el conector: le mandas fotos de tu gym y la guarda con los ejercicios que ese equipo permite.
+
+- **Ejercicios** (`exercises`): nombre, tipo (fuerza, cardio o movilidad), músculos (el primero es el principal) y con ellos la zona del cuerpo, equipo, pasos, nota, su MET y hasta 5 enlaces; Claude siempre pone el de MuscleWiki, con el video y la explicación.
+- **Rutinas** (`routines`): de Claude, de tu entrenador o tuyas, con días de entrenamiento (con día de la semana opcional) y en cada uno los ejercicios con series, repeticiones, peso, minutos y descanso. Solo una está activa; las demás se archivan. Se ve **por día**, **por músculo** o **por zona** (tren superior, abdomen y espalda baja, tren inferior, cuerpo completo y cardio).
+- **Sesiones** (`workouts`): "Lo hice" en un día guarda lo que hiciste de verdad (series, reps, peso, minutos); Claude también las registra y las lee para subir peso o repeticiones.
+- **Calorías**: estimadas con MET × peso × horas (Compendium of Physical Activities), con el tiempo de cada ejercicio: sus minutos, o series de ~45 s más los descansos (`itemKcal` en `shared/gym.ts`). Son de referencia: el Apple Watch ya cuenta las calorías activas, así que no se suman al balance.
+
+La lógica vive en `server/gym.ts`, compartida por la API (`/api/gym/...`) y el conector.
+
 ## Apple Salud (con un Atajo)
 
 Apple Salud no tiene una conexión web: solo una app en el iPhone puede leerlo. Por eso Caliche Balance usa un **Atajo de iOS** que cada noche lee los totales del día y los manda con una llave personal.
@@ -313,6 +324,7 @@ La app tiene un servidor MCP en `/mcp` para que Claude (claude.ai, las apps de C
 | Leer | `get_profile`, `get_body_summary`, `list_weigh_ins`, `get_weigh_in`, `get_trends`, `list_health_days`, `get_achievements`, `list_lab_studies`, `get_lab_study`, `list_food` |
 | Guardar | `add_weigh_in`, `set_weigh_in_waist`, `set_weigh_in_note`, `set_goals`, `add_lab_study`, `add_health_days`, `add_food`, `update_food_entry` |
 | Dieta | `get_diet`, `get_recipe`, `set_diet_preferences`, `save_recipe`, `set_recipe_favorite`, `delete_recipe`, `create_diet_plan`, `update_diet_plan`, `set_diet_plan_status`, `delete_diet_plan`, `choose_week`, `get_shopping_list` |
+| Gym | `get_gym`, `save_exercise`, `delete_exercise`, `create_routine`, `update_routine`, `set_routine_status`, `delete_routine`, `log_workout`, `list_workouts`, `delete_workout` |
 | Borrar | `delete_weigh_in`, `delete_lab_study` (Claude pide confirmación) |
 
 Los números son los mismos que muestra la app (grasa con la ecuación de pie a pie, edad metabólica, reporte de cada pesada, evaluación de estudios), porque salen de `shared/`. Lo que Claude guarda pasa por `server/services.ts`, igual que la API de la app, así que revisa metas y logros de la misma forma. Puedes compartirle a Claude el PDF de un estudio y pedirle que lo guarde con `add_lab_study` (sangre, orina y electrocardiograma; con `merge` un ECG se une al estudio del mismo día sin borrar lo demás), y pasarle datos de tu exportación de Apple Salud para que los guarde con `add_health_days` (los mismos datos que manda el Atajo, hasta 400 días por llamada).

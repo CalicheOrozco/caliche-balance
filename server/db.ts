@@ -1,6 +1,7 @@
 import { type Collection, type Db, MongoClient, type ObjectId } from "mongodb";
 import type { DietPrefs, Ingredient, PlanAuthor, PlanSlot, RecipeLink } from "../shared/diet.ts";
 import type { FoodSource, Meal, PortionItem } from "../shared/food.ts";
+import type { ExerciseKind, Muscle, RoutineAuthor, RoutineDay, WorkoutExercise } from "../shared/gym.ts";
 import type { LabResult } from "../shared/labs.ts";
 import type { HealthAttempt, HealthMetric, HealthPart, HealthSymptom, SleepSummary } from "../shared/health.ts";
 import type { BodyFatGoal, MaintainGoal, ProfileDto, RewardKind, WeightGoal } from "../shared/schemas.ts";
@@ -202,6 +203,53 @@ export interface DietPlanDoc {
   createdAt: Date;
 }
 
+/** An exercise of the gym: how it is done, the muscles it works and links that show it. */
+export interface ExerciseDoc {
+  _id: ObjectId;
+  userId: ObjectId;
+  name: string;
+  emoji: string | null;
+  kind: ExerciseKind;
+  muscles: Muscle[];
+  equipment: string | null;
+  met: number | null;
+  steps: string[];
+  links: RecipeLink[];
+  note: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** A gym routine: training days, each with its exercises. One is active at a time. */
+export interface RoutineDoc {
+  _id: ObjectId;
+  userId: ObjectId;
+  name: string;
+  author: RoutineAuthor;
+  source: string | null;
+  note: string | null;
+  active: boolean;
+  days: RoutineDay[];
+  createdAt: Date;
+}
+
+/** A session done at the gym, logged in the app or by Claude. */
+export interface WorkoutDoc {
+  _id: ObjectId;
+  userId: ObjectId;
+  date: string;
+  time: string | null;
+  name: string;
+  routineId: ObjectId | null;
+  dayId: string | null;
+  minutes: number | null;
+  kcal: number | null;
+  exercises: WorkoutExercise[];
+  note: string | null;
+  source: "manual" | "claude";
+  createdAt: Date;
+}
+
 /** One week's choice (a recipe per meal of the day) and the state of its shopping list. */
 export interface DietWeekDoc {
   _id: ObjectId;
@@ -264,6 +312,9 @@ export interface Collections {
   recipes: Collection<RecipeDoc>;
   dietPlans: Collection<DietPlanDoc>;
   dietWeeks: Collection<DietWeekDoc>;
+  exercises: Collection<ExerciseDoc>;
+  routines: Collection<RoutineDoc>;
+  workouts: Collection<WorkoutDoc>;
   oauthClients: Collection<OAuthClientDoc>;
   oauthCodes: Collection<OAuthCodeDoc>;
   oauthTokens: Collection<OAuthTokenDoc>;
@@ -284,6 +335,9 @@ export function collections(db: Db): Collections {
     recipes: db.collection("recipes"),
     dietPlans: db.collection("dietPlans"),
     dietWeeks: db.collection("dietWeeks"),
+    exercises: db.collection("exercises"),
+    routines: db.collection("routines"),
+    workouts: db.collection("workouts"),
     oauthClients: db.collection("oauthClients"),
     oauthCodes: db.collection("oauthCodes"),
     oauthTokens: db.collection("oauthTokens"),
@@ -315,6 +369,9 @@ export async function ensureIndexes(c: Collections): Promise<void> {
     c.recipes.createIndex({ userId: 1, updatedAt: -1 }),
     c.dietPlans.createIndex({ userId: 1, createdAt: -1 }),
     c.dietWeeks.createIndex({ userId: 1, week: -1 }, { unique: true }),
+    c.exercises.createIndex({ userId: 1, name: 1 }),
+    c.routines.createIndex({ userId: 1, createdAt: -1 }),
+    c.workouts.createIndex({ userId: 1, date: -1 }),
     // The MCP connector's sign-in: everything expires on its own.
     c.oauthClients.createIndex({ client_id: 1 }, { unique: true }),
     c.oauthClients.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),

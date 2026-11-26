@@ -6,6 +6,7 @@ import { localDay } from "../../shared/achievements.ts";
 import { metabolicAge } from "../../shared/bodyAge.ts";
 import { mondayOf, recipeInputSchema, shoppingList } from "../../shared/diet.ts";
 import { foodTotals, MEALS, portionItemSchema } from "../../shared/food.ts";
+import { dayTotals, exerciseInputSchema, itemKcal, itemMinutes, MUSCLES, workoutExerciseSchema, zoneOf } from "../../shared/gym.ts";
 import { bodyFatOf, compositionOf, xiaomiComparable } from "../../shared/composition.ts";
 import { dailyTrend, estimateEta, goalProgress } from "../../shared/goals.ts";
 import { assess as assessLab, egfr, identify, type LabResult, labStudyInputSchema, labTest, nextStudyDue, nonHdl } from "../../shared/labs.ts";
@@ -36,6 +37,22 @@ import {
   toRecipeDto,
   weekOf,
 } from "../diet.ts";
+import {
+  activateRoutine,
+  addWorkout,
+  archiveRoutine,
+  deleteExercise,
+  deleteRoutine,
+  deleteWorkout,
+  gymOf,
+  GymProblem,
+  saveExercise,
+  saveRoutine,
+  toExerciseDto,
+  toRoutineDto,
+  toWorkoutDto,
+  workoutsBetween,
+} from "../gym.ts";
 import {
   addFoodEntries,
   createMeasurement,
@@ -255,6 +272,40 @@ const DIET_PROBLEMS: Record<string, string> = {
   "not-an-option": "That recipe is not one of the options of that meal in the active plan.",
 };
 
+const GYM_PROBLEMS: Record<string, string> = {
+  "unknown-exercise": "One of the exercises is not one of the person's: use ids from get_gym, or pass the exercise itself to create it.",
+};
+
+const routineItem = z.object({
+  exerciseId: z.string().regex(/^[0-9a-f]{24}$/).optional().describe("An existing exercise (from get_gym)"),
+  exercise: exerciseInputSchema.optional().describe("A new exercise to create on the way"),
+  sets: z.number().int().min(1).max(20).optional(),
+  reps: z.string().max(20).optional().describe("As a coach writes it: '10', '8-12', '12-15', 'al fallo', '30 s'"),
+  weightKg: z.number().min(0).max(1_000).optional().describe("Suggested starting weight in kg, when it makes sense"),
+  minutes: z.number().min(0).max(300).optional().describe("For cardio or timed work"),
+  restSec: z.number().int().min(0).max(600).optional().describe("Rest between sets, seconds"),
+  kcal: z.number().min(0).max(5_000).optional().describe("Leave it out: the app estimates it from the exercise's MET, the person's weight and the time it takes"),
+  note: z.string().max(200).optional().describe("A cue: tempo, grip, machine setting"),
+});
+
+const routineShape = {
+  name: z.string().min(1).max(80).describe("e.g. 'Rutina Torso/Pierna' or 'Full body 3 días'"),
+  author: z.enum(["claude", "coach", "me"]).describe("claude when you made it, coach when it comes from the person's trainer"),
+  source: z.string().max(80).optional().describe("The gym or the coach"),
+  note: z.string().max(1_000).optional().describe("How to progress, warm-up, anything for the whole routine"),
+  days: z
+    .array(
+      z.object({
+        id: z.string().optional().describe("Keep a day's id (from get_gym) when editing"),
+        name: z.string().min(1).max(60).describe("The training day: 'Día 1 · Pecho y tríceps', 'Pierna', 'Torso A'"),
+        weekday: z.number().int().min(1).max(7).optional().describe("1 Monday ... 7 Sunday, when it has a fixed day"),
+        items: z.array(routineItem).max(20).describe("The exercises in order"),
+      }),
+    )
+    .min(1)
+    .max(7),
+};
+
 const recipeOrId = z
   .object({
     recipeId: z.string().regex(/^[0-9a-f]{24}$/).optional().describe("An existing recipe (from get_diet)"),
@@ -309,10 +360,12 @@ export function registerTools(server: McpServer, auth: AuthInfo | undefined, col
             ? error.message
             : error instanceof DietProblem
               ? (DIET_PROBLEMS[error.message] ?? error.message)
+            : error instanceof GymProblem
+              ? (GYM_PROBLEMS[error.message] ?? error.message)
             : error instanceof z.ZodError
               ? `Invalid input: ${error.issues.map((i) => `${i.path.join(".") || "value"} ${i.message}`).join("; ")}`
               : "Something went wrong saving or reading the data. Try again.";
-        if (!(error instanceof ToolProblem) && !(error instanceof DietProblem) && !(error instanceof z.ZodError)) console.error(`MCP tool ${name} failed:`, error);
+        if (!(error instanceof ToolProblem) && !(error instanceof DietProblem) && !(error instanceof GymProblem) && !(error instanceof z.ZodError)) console.error(`MCP tool ${name} failed:`, error);
         return { isError: true, content: [{ type: "text" as const, text: message }] };
       }
     }) as never);
@@ -1018,6 +1071,208 @@ export function registerTools(server: McpServer, auth: AuthInfo | undefined, col
         recipes: recipes.map((r) => r.title),
         items: shoppingList(recipes, days, servings).map((i) => ({ ...i, checked: checked.has(i.key) })),
       };
+    },
+  );
+
+  // ------------------------------------------------------------------- Gym
+
+  async function routineInput(ctx: Context, args: z.infer<z.ZodObject<typeof routineShape>>) {
+    const days = [];
+    for (const day of args.days) {
+      const items = [];
+      for (const { exerciseId, exercise, ...rest } of day.items) {
+        const id = exerciseId ?? (exercise ? (await saveExercise(ctx.c, ctx.user._id, exercise))!._id.toHexString() : null);
+        if (!id) throw new ToolProblem(`An exercise of "${day.name}" needs exerciseId or exercise.`);
+        items.push({ exerciseId: id, ...rest });
+      }
+      days.push({ id: day.id, name: day.name, weekday: day.weekday, items });
+    }
+    return { name: args.name, author: args.author, source: args.source, note: args.note, days };
+  }
+
+  tool(
+    "get_gym",
+    {
+      title: "Gym: routines, exercises and sessions",
+      description:
+        "The person's gym: every routine (the active one first) with its training days, each exercise with sets, reps, weight, rest, estimated minutes and calories (from its MET and the person's latest weight), and each day's totals; every exercise with its muscles and part of the body; and the latest sessions logged. Read it before changing a routine, to reuse exercise ids.",
+      inputSchema: {},
+      annotations: READ,
+    },
+    async (_args, ctx) => {
+      const gym = await gymOf(ctx.c, ctx.user._id);
+      const byId = new Map(gym.exercises.map((e) => [e.id, e]));
+      return {
+        bodyKg: gym.bodyKg,
+        routines: gym.routines.map((r) => ({
+          ...r,
+          days: r.days.map((d) => ({
+            ...d,
+            ...dayTotals(d, byId, gym.bodyKg),
+            items: d.items.map((i) => ({
+              ...i,
+              exercise: byId.get(i.exerciseId)?.name ?? "?",
+              muscles: byId.get(i.exerciseId)?.muscles ?? [],
+              minutesEstimate: Math.round(itemMinutes(i)),
+              kcalEstimate: itemKcal(i, byId.get(i.exerciseId), gym.bodyKg),
+            })),
+          })),
+        })),
+        exercises: gym.exercises.map((e) => ({
+          id: e.id,
+          name: e.name,
+          kind: e.kind,
+          muscles: e.muscles,
+          zones: [...new Set(e.muscles.map(zoneOf))],
+          equipment: e.equipment,
+          met: e.met,
+          links: e.links.map((l) => l.url),
+        })),
+        workouts: gym.workouts.slice(0, 10),
+      };
+    },
+  );
+
+  tool(
+    "save_exercise",
+    {
+      title: "Save an exercise",
+      description: `Creates an exercise, or replaces one when id is given (send every field). Name it in the person's language. muscles go main one first, from: ${MUSCLES.join(", ")}. equipment is the machine or weights it needs, as seen in the gym. met is its intensity from the Compendium of Physical Activities (resistance training 3.5 light to 6 vigorous, e.g. 5 for a normal machine or free-weight set; cardio machines by pace), used to estimate calories. steps say how to do it in a few short lines. links: always add the exercise's MuscleWiki page (https://musclewiki.com/...), labeled 'MuscleWiki', which has its videos and instructions; other https pages can follow (up to 5).`,
+      inputSchema: { id: objectId.optional(), exercise: exerciseInputSchema },
+      annotations: WRITE,
+    },
+    async (args, ctx) => {
+      const saved = await saveExercise(ctx.c, ctx.user._id, args.exercise, args.id ? new ObjectId(args.id) : undefined);
+      if (!saved) throw new ToolProblem("No exercise with that id.");
+      return toExerciseDto(saved);
+    },
+  );
+
+  tool(
+    "delete_exercise",
+    {
+      title: "Delete an exercise",
+      description: "Deletes an exercise for good and takes it out of every routine; sessions already logged keep its name. Confirm with the person first.",
+      inputSchema: { id: objectId },
+      annotations: DESTROY,
+    },
+    async (args, ctx) => {
+      if (!(await deleteExercise(ctx.c, ctx.user._id, new ObjectId(args.id)))) throw new ToolProblem("No exercise with that id.");
+      return { deleted: args.id };
+    },
+  );
+
+  tool(
+    "create_routine",
+    {
+      title: "Create a gym routine",
+      description:
+        "Creates a gym routine with its training days and the exercises of each, in order, with sets, reps, suggested weight and rest. When the person sends photos of their gym, use only the equipment you can see in them. Each exercise is an existing id from get_gym or a new exercise created on the way (see save_exercise: muscles, MET and a MuscleWiki link). Calories are estimated by the app; leave kcal out. By default it becomes the active routine and the previous one is archived (kept).",
+      inputSchema: { ...routineShape, activate: z.boolean().optional().describe("Default true") },
+      annotations: WRITE,
+    },
+    async (args, ctx) => {
+      const saved = await saveRoutine(ctx.c, ctx.user._id, await routineInput(ctx, args), { activate: args.activate ?? true });
+      return toRoutineDto(saved!);
+    },
+  );
+
+  tool(
+    "update_routine",
+    {
+      title: "Change a gym routine",
+      description: "Replaces a routine's name, note and training days with their exercises (send them all; keep each day's id). New exercises can be created on the way.",
+      inputSchema: { id: objectId, ...routineShape },
+      annotations: WRITE,
+    },
+    async (args, ctx) => {
+      const saved = await saveRoutine(ctx.c, ctx.user._id, await routineInput(ctx, args), { id: new ObjectId(args.id) });
+      if (!saved) throw new ToolProblem("No routine with that id.");
+      return toRoutineDto(saved);
+    },
+  );
+
+  tool(
+    "set_routine_status",
+    {
+      title: "Activate or archive a gym routine",
+      description: "Makes a routine the active one (the others are archived) or archives it. Archived routines are kept and can come back.",
+      inputSchema: { id: objectId, status: z.enum(["active", "archived"]) },
+      annotations: WRITE,
+    },
+    async (args, ctx) => {
+      const id = new ObjectId(args.id);
+      const ok = args.status === "active" ? await activateRoutine(ctx.c, ctx.user._id, id) : await archiveRoutine(ctx.c, ctx.user._id, id);
+      if (!ok) throw new ToolProblem("No routine with that id.");
+      return { id: args.id, status: args.status };
+    },
+  );
+
+  tool(
+    "delete_routine",
+    {
+      title: "Delete a gym routine",
+      description: "Deletes a routine for good; its exercises and logged sessions stay. Confirm with the person first; archiving keeps it instead.",
+      inputSchema: { id: objectId },
+      annotations: DESTROY,
+    },
+    async (args, ctx) => {
+      if (!(await deleteRoutine(ctx.c, ctx.user._id, new ObjectId(args.id)))) throw new ToolProblem("No routine with that id.");
+      return { deleted: args.id };
+    },
+  );
+
+  tool(
+    "log_workout",
+    {
+      title: "Log a gym session",
+      description:
+        "Saves a session the person did: its name (the training day's, e.g. 'Día 1 · Pecho y tríceps'), the routine and day ids when it was one of them, and what was done of each exercise (sets, reps, weight in kg, minutes). kcal is the session's estimate: add up get_gym's kcalEstimate of the exercises done. Apple Health already counts the Watch's active calories, so this is for reference and is not added to the day's balance.",
+      inputSchema: {
+        date: isoDate.optional().describe("The person's local day; default today"),
+        time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+        name: z.string().min(1).max(80),
+        routineId: objectId.optional(),
+        dayId: z.string().optional(),
+        minutes: z.number().min(0).max(600).optional(),
+        kcal: z.number().min(0).max(5_000).optional(),
+        exercises: z.array(workoutExerciseSchema).max(30),
+        note: z.string().max(500).optional(),
+      },
+      annotations: WRITE,
+    },
+    async (args, ctx) => toWorkoutDto(await addWorkout(ctx.c, ctx.user._id, { ...args, date: args.date ?? todayOf(ctx) }, "claude")),
+  );
+
+  tool(
+    "list_workouts",
+    {
+      title: "Gym sessions",
+      description: "The gym sessions logged, newest first, with what was done of each exercise, to see progress (more weight or reps) before suggesting the next step.",
+      inputSchema: {
+        days: z.number().int().min(1).max(365).optional().describe("How many days back from the last day, default 30"),
+        to: isoDate.optional().describe("Last day; default today"),
+      },
+      annotations: READ,
+    },
+    async (args, ctx) => {
+      const to = args.to ?? todayOf(ctx);
+      const from = new Date(Date.parse(`${to}T12:00:00Z`) - ((args.days ?? 30) - 1) * 86_400_000).toISOString().slice(0, 10);
+      return { from, to, workouts: (await workoutsBetween(ctx.c, ctx.user._id, from, to)).map(toWorkoutDto) };
+    },
+  );
+
+  tool(
+    "delete_workout",
+    {
+      title: "Delete a gym session",
+      description: "Deletes a logged session (its id comes from list_workouts or get_gym).",
+      inputSchema: { id: objectId },
+      annotations: DESTROY,
+    },
+    async (args, ctx) => {
+      if (!(await deleteWorkout(ctx.c, ctx.user._id, new ObjectId(args.id)))) throw new ToolProblem("No session with that id.");
+      return { deleted: args.id };
     },
   );
 }

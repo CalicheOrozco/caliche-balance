@@ -30,6 +30,8 @@ const ActivityPage = lazy(() => import("./pages/Activity.tsx").then((m) => ({ de
 const FoodPage = lazy(() => import("./pages/Food.tsx").then((m) => ({ default: m.FoodPage })));
 const DietPage = lazy(() => import("./pages/Diet.tsx").then((m) => ({ default: m.DietPage })));
 const ShoppingPage = lazy(() => import("./pages/Diet.tsx").then((m) => ({ default: m.ShoppingPage })));
+const GymPage = lazy(() => import("./pages/Gym.tsx").then((m) => ({ default: m.GymPage })));
+const ExercisePage = lazy(() => import("./pages/Gym.tsx").then((m) => ({ default: m.ExercisePage })));
 const PortionsPage = lazy(() => import("./pages/Diet.tsx").then((m) => ({ default: m.PortionsPage })));
 const RecipePage = lazy(() => import("./pages/Diet.tsx").then((m) => ({ default: m.RecipePage })));
 const RecipeFormPage = lazy(() => import("./pages/Diet.tsx").then((m) => ({ default: m.RecipeFormPage })));
@@ -50,7 +52,7 @@ const TABS_RIGHT: Tab[] = [
 ];
 
 /** Pages opened from somewhere else: they have a way back instead of the tab bar. */
-const PUSHED = ["/agregar", "/medicion/", "/yo", "/ajustes", "/actividad/pasos", "/historial", "/estudios/", "/comida/receta", "/comida/plan"];
+const PUSHED = ["/agregar", "/medicion/", "/yo", "/ajustes", "/actividad/pasos", "/actividad/ejercicio/", "/historial", "/estudios/", "/comida/receta", "/comida/plan"];
 
 function TabLink({ tab }: { tab: Tab }) {
   const { t } = useI18n();
@@ -238,6 +240,8 @@ function SignedIn({ user }: { user: UserDto }) {
               ["/comida/receta/:id/editar", <RecipeFormPage />],
               ["/comida/plan/nuevo", <PlanFormPage />],
               ["/comida/plan/:id/editar", <PlanFormPage />],
+              ["/actividad/gym", <GymPage />],
+              ["/actividad/ejercicio/:id", <ExercisePage />],
             ] as const
           ).map(([path, page]) => (
             <Route key={path} path={path} element={<Suspense fallback={<p className="py-10 text-center text-muted">…</p>}>{page}</Suspense>} />

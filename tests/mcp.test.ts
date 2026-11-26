@@ -224,6 +224,41 @@ describe("Claude connector (MCP)", () => {
     expect(shopping.data.items).toEqual([{ key: "totopos|g", item: "Totopos", qty: 700, unit: "g", recipes: ["Chilaquiles verdes"], checked: false }]);
     expect((await tool(access, "choose_week", { choices: [{ slotId: slot.id, recipeId: "0123456789abcdef01234567" }] })).isError).toBe(true);
 
+    // A gym routine made by Claude with new exercises, read back with estimates, and a session logged.
+    const routine = await tool(access, "create_routine", {
+      name: "Rutina de prueba",
+      author: "claude",
+      days: [
+        {
+          name: "Día 1 · Pierna",
+          items: [
+            {
+              exercise: {
+                name: "Prensa de piernas",
+                kind: "strength",
+                muscles: ["quads", "glutes"],
+                met: 5,
+                links: [{ url: "https://musclewiki.com/machine/male/quads/machine-leg-press", label: "MuscleWiki" }],
+              },
+              sets: 4,
+              reps: "10-12",
+              weightKg: 80,
+            },
+          ],
+        },
+      ],
+    });
+    expect(routine.isError).toBe(false);
+    expect(routine.data.active).toBe(true);
+    const gym = await tool(access, "get_gym");
+    const leg = gym.data.routines[0].days[0];
+    expect(leg.items[0]).toMatchObject({ exercise: "Prensa de piernas", muscles: ["quads", "glutes"], minutesEstimate: 8 });
+    expect(gym.data.exercises[0]).toMatchObject({ zones: ["lower"], links: ["https://musclewiki.com/machine/male/quads/machine-leg-press"] });
+    const session = await tool(access, "log_workout", { name: leg.name, routineId: routine.data.id, dayId: leg.id, exercises: [{ name: "Prensa de piernas", sets: 4, reps: "12", weightKg: 85 }] });
+    expect(session.data).toMatchObject({ source: "claude", exercises: [{ weightKg: 85 }] });
+    expect((await tool(access, "list_workouts", {})).data.workouts).toHaveLength(1);
+    expect((await tool(access, "create_routine", { name: "Mal", author: "claude", days: [{ name: "D", items: [{ exerciseId: "0123456789abcdef01234567" }] }] })).isError).toBe(true);
+
     const bad = await tool(access, "get_weigh_in", { id: "not-an-id" });
     expect(bad.isError).toBe(true);
 
