@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { DietDto, DietPrefs, PlanDto, PlanInput, RecipeDto, RecipeInput } from "../shared/diet.ts";
+import type { AdviceDto } from "../shared/advice.ts";
 import type { FoodEntryDto, FoodEntryInput } from "../shared/food.ts";
 import type { ExerciseDto, ExerciseInput, GymDto, GymPrefs, RoutineDto, RoutineInput, WorkoutDto, WorkoutInput } from "../shared/gym.ts";
 import type { LabStudyDto, LabStudyInput } from "../shared/labs.ts";
@@ -80,6 +81,10 @@ export const api = {
   archivePlan: (id: string) => call<void>("POST", `/diet/plans/${id}/archive`),
   deletePlan: (id: string) => call<void>("DELETE", `/diet/plans/${id}`),
   chooseWeek: (week: string, planId: string, choices: Record<string, string>) => call<void>("PUT", `/diet/weeks/${week}`, { planId, choices }),
+  advice: () => call<AdviceDto[]>("GET", "/advice"),
+  readAdvice: () => call<void>("POST", "/advice/read"),
+  pinAdvice: (id: string, pinned: boolean) => call<void>("PUT", `/advice/${id}/pin`, { pinned }),
+  deleteAdvice: (id: string) => call<void>("DELETE", `/advice/${id}`),
   gym: () => call<GymDto>("GET", "/gym"),
   saveGymPrefs: (prefs: GymPrefs) => call<GymPrefs>("PUT", "/gym/prefs", prefs),
   addExercise: (exercise: ExerciseInput) => call<ExerciseDto>("POST", "/gym/exercises", exercise),

@@ -144,6 +144,8 @@ export interface NotificationPrefs {
   goals: boolean;
   /** Evening reminder before a streak ends, and records near, tied or beaten. */
   streak: boolean;
+  /** New advice from Claude. */
+  advice: boolean;
 }
 
 /**
@@ -221,6 +223,7 @@ export const notificationPrefsSchema = z.object({
   zepp: z.boolean(),
   goals: z.boolean().default(true),
   streak: z.boolean().default(true),
+  advice: z.boolean().default(true),
 });
 
 const weightInput = z.object({ value: numeric(z.number().min(30).max(660)), unit: unitSchema });

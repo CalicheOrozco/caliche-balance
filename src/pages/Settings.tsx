@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import type { IconType } from "react-icons";
-import { FiBarChart2, FiBell, FiChevronRight, FiGlobe, FiHeart, FiHome, FiKey, FiLock, FiSmartphone, FiTarget, FiTrash2 } from "react-icons/fi";
+import { FiBarChart2, FiBell, FiChevronRight, FiGlobe, FiHeart, FiHome, FiKey, FiLock, FiMessageCircle, FiSmartphone, FiTarget, FiTrash2 } from "react-icons/fi";
 import { Link, useLocation } from "react-router";
 import { type Accent, ACCENTS, useAccent } from "../accent.ts";
 import { AppleHealthCard } from "../appleHealth.tsx";
@@ -503,6 +503,7 @@ function NotificationRows({ user }: { user: UserDto }) {
     { key: "newWeighIn", label: t("set.notifyWeighIn"), sub: t("notifyNewWeighIn"), icon: FiBell, tone: "brand" },
     { key: "streak", label: t("set.notifyStreak"), sub: t("notifyStreak"), icon: FlameIcon, tone: "warn" },
     { key: "goals", label: t("goalsTitle"), sub: t("notifyGoals"), icon: FiTarget, tone: "brand" },
+    { key: "advice", label: t("set.notifyAdvice"), sub: t("notifyAdvice"), icon: FiMessageCircle, tone: "brand" },
     { key: "zepp", label: t("set.notifyZepp"), sub: t("notifyZepp"), icon: FiKey, tone: "gray" },
   ];
 

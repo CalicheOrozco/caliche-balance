@@ -217,6 +217,16 @@ La lógica vive en `server/diet.ts`, compartida por la API (`/api/diet/...`) y e
 
 La lógica vive en `server/gym.ts`, compartida por la API (`/api/gym/...`) y el conector.
 
+## Consejos
+
+Claude, con el conector, lee tus datos (peso, comida, sueño, actividad, dieta y gym) y te deja **consejos** con `save_advice`: un título que dice qué hacer y unos párrafos con tus números, con tema (comida, gym, cuerpo, sueño, actividad o general) y hasta 3 enlaces. Lee los anteriores con `list_advice` para no repetirse.
+
+- En **Hoy**, la tarjeta **Consejos de Claude** muestra el último sin leer y cuántos son nuevos; se puede mover u ocultar como las demás.
+- La página **Consejos** (`/consejos`) los lista, los fijados primero, con filtro por tema; al abrirla los nuevos quedan leídos. Se pueden fijar y borrar.
+- Cada consejo nuevo manda una notificación (si está activa en Ajustes → Consejos de Claude).
+
+Viven en la colección `advice`; la lógica en `server/advice.ts`.
+
 ## Apple Salud (con un Atajo)
 
 Apple Salud no tiene una conexión web: solo una app en el iPhone puede leerlo. Por eso Caliche Balance usa un **Atajo de iOS** que cada noche lee los totales del día y los manda con una llave personal.
@@ -326,6 +336,7 @@ La app tiene un servidor MCP en `/mcp` para que Claude (claude.ai, las apps de C
 | Guardar | `add_weigh_in`, `set_weigh_in_waist`, `set_weigh_in_note`, `set_goals`, `add_lab_study`, `add_health_days`, `add_food`, `update_food_entry` |
 | Dieta | `get_diet`, `get_recipe`, `set_diet_preferences`, `save_recipe`, `set_recipe_favorite`, `delete_recipe`, `create_diet_plan`, `update_diet_plan`, `set_diet_plan_status`, `delete_diet_plan`, `choose_week`, `get_shopping_list` |
 | Gym | `get_gym`, `set_gym_preferences`, `save_exercise`, `delete_exercise`, `create_routine`, `update_routine`, `set_routine_status`, `delete_routine`, `log_workout`, `list_workouts`, `delete_workout` |
+| Consejos | `save_advice`, `list_advice`, `delete_advice` |
 | Borrar | `delete_weigh_in`, `delete_lab_study` (Claude pide confirmación) |
 
 Los números son los mismos que muestra la app (grasa con la ecuación de pie a pie, edad metabólica, reporte de cada pesada, evaluación de estudios), porque salen de `shared/`. Lo que Claude guarda pasa por `server/services.ts`, igual que la API de la app, así que revisa metas y logros de la misma forma. Puedes compartirle a Claude el PDF de un estudio y pedirle que lo guarde con `add_lab_study` (sangre, orina y electrocardiograma; con `merge` un ECG se une al estudio del mismo día sin borrar lo demás), y pasarle datos de tu exportación de Apple Salud para que los guarde con `add_health_days` (los mismos datos que manda el Atajo, hasta 400 días por llamada).

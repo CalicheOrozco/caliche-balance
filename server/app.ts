@@ -38,6 +38,7 @@ import { type ZeppClient, ZeppError, zeppClient } from "./zepp.ts";
 import { deleteZeppDataFor, zeppRoutes } from "./zeppRoutes.ts";
 import { dietRoutes } from "./diet.ts";
 import { gymRoutes } from "./gym.ts";
+import { adviceRoutes } from "./advice.ts";
 
 export interface AppOptions {
   /** Resolves the database lazily so a cold serverless start connects on first request. */
@@ -72,6 +73,7 @@ function toUserDto(user: UserDoc): UserDto {
       zepp: user.notifications?.zepp ?? true,
       goals: user.notifications?.goals ?? true,
       streak: user.notifications?.streak ?? true,
+      advice: user.notifications?.advice ?? true,
     },
     appleHealth: user.appleHealth
       ? toAppleHealthStatus(user.appleHealth)
@@ -271,6 +273,7 @@ export function createApp({ getCollections, secureCookies, zepp = zeppClient, cr
         collections.exercises.deleteMany({ userId }),
         collections.routines.deleteMany({ userId }),
         collections.workouts.deleteMany({ userId }),
+        collections.advice.deleteMany({ userId }),
         collections.oauthTokens.deleteMany({ userId }),
         collections.oauthCodes.deleteMany({ userId }),
       ]);
@@ -531,6 +534,7 @@ export function createApp({ getCollections, secureCookies, zepp = zeppClient, cr
   router.use(appleHealthRoutes({ collections: () => collections, withUser, push }));
   router.use(dietRoutes({ collections: () => collections, withUser }));
   router.use(gymRoutes({ collections: () => collections, withUser }));
+  router.use(adviceRoutes({ collections: () => collections, withUser }));
 
   app.use("/api", router);
 

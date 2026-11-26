@@ -44,7 +44,7 @@ describe("Caliche Balance API", () => {
       streakReward: null,
       appleHealth: null,
       healthExclude: [],
-      notifications: { newWeighIn: true, zepp: true, goals: true, streak: true },
+      notifications: { newWeighIn: true, zepp: true, goals: true, streak: true, advice: true },
     });
     expect(register.body.recoveryCode).toMatch(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/);
     expect(register.headers["set-cookie"]?.[0]).toMatch(/cb_session=.*HttpOnly/);

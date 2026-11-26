@@ -64,7 +64,7 @@ function webPushClient(publicKey: string): PushSender {
   };
 }
 
-export type NotificationKind = "newWeighIn" | "zepp" | "goals" | "streak" | "test";
+export type NotificationKind = "newWeighIn" | "zepp" | "goals" | "streak" | "advice" | "test";
 
 interface Message {
   title: string;
@@ -88,6 +88,11 @@ function formatWeight(kg: number, unit: Unit, lang: Language, signed = false): s
 
 /** Notification texts live here, next to the only code that sends them. */
 export const messages = {
+  advice: (lang: Language, title: string): Message => ({
+    title: lang === "es" ? "Un consejo de Claude" : "Advice from Claude",
+    body: title,
+    url: "/consejos",
+  }),
   newWeighIn: (lang: Language, unit: Unit, weightKg: number, deltaKg: number | null): Message => ({
     title: "Caliche Balance",
     body:

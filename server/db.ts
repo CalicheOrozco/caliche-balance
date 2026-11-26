@@ -1,4 +1,5 @@
 import { type Collection, type Db, MongoClient, type ObjectId } from "mongodb";
+import type { AdviceTopic } from "../shared/advice.ts";
 import type { DietPrefs, Ingredient, PlanAuthor, PlanSlot, RecipeLink } from "../shared/diet.ts";
 import type { FoodSource, Meal, PortionItem } from "../shared/food.ts";
 import type { ExerciseKind, GymPrefs, Muscle, RoutineAuthor, RoutineDay, WorkoutExercise } from "../shared/gym.ts";
@@ -13,7 +14,7 @@ export interface UserDoc {
   recoveryHash: string;
   profile: (Omit<ProfileDto, "displayName"> & { displayName: string | null }) | null;
   /** Which notifications the person wants; missing means on. */
-  notifications?: { newWeighIn: boolean; zepp: boolean; goals?: boolean; streak?: boolean };
+  notifications?: { newWeighIn: boolean; zepp: boolean; goals?: boolean; streak?: boolean; advice?: boolean };
   /** `days` alone is a streak reward saved before weight and body fat rewards existed. */
   streakReward?: { text: string; kind?: RewardKind; target?: number; start?: number | null; days?: number; setAt: Date; earnedAt: Date | null } | null;
   /** Streak length last announced (record near, tied or beaten), so each is told once. */
@@ -254,6 +255,19 @@ export interface WorkoutDoc {
   createdAt: Date;
 }
 
+/** A piece of advice Claude wrote for the person after reading their data. */
+export interface AdviceDoc {
+  _id: ObjectId;
+  userId: ObjectId;
+  title: string;
+  body: string;
+  topic: AdviceTopic;
+  links: RecipeLink[];
+  pinned: boolean;
+  readAt: Date | null;
+  createdAt: Date;
+}
+
 /** One week's choice (a recipe per meal of the day) and the state of its shopping list. */
 export interface DietWeekDoc {
   _id: ObjectId;
@@ -319,6 +333,7 @@ export interface Collections {
   exercises: Collection<ExerciseDoc>;
   routines: Collection<RoutineDoc>;
   workouts: Collection<WorkoutDoc>;
+  advice: Collection<AdviceDoc>;
   oauthClients: Collection<OAuthClientDoc>;
   oauthCodes: Collection<OAuthCodeDoc>;
   oauthTokens: Collection<OAuthTokenDoc>;
@@ -342,6 +357,7 @@ export function collections(db: Db): Collections {
     exercises: db.collection("exercises"),
     routines: db.collection("routines"),
     workouts: db.collection("workouts"),
+    advice: db.collection("advice"),
     oauthClients: db.collection("oauthClients"),
     oauthCodes: db.collection("oauthCodes"),
     oauthTokens: db.collection("oauthTokens"),
@@ -376,6 +392,7 @@ export async function ensureIndexes(c: Collections): Promise<void> {
     c.exercises.createIndex({ userId: 1, name: 1 }),
     c.routines.createIndex({ userId: 1, createdAt: -1 }),
     c.workouts.createIndex({ userId: 1, date: -1 }),
+    c.advice.createIndex({ userId: 1, createdAt: -1 }),
     // The MCP connector's sign-in: everything expires on its own.
     c.oauthClients.createIndex({ client_id: 1 }, { unique: true }),
     c.oauthClients.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),

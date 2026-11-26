@@ -3,6 +3,7 @@ import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
 import { ObjectId } from "mongodb";
 import { z } from "zod";
 import { localDay } from "../../shared/achievements.ts";
+import { ADVICE_TOPICS } from "../../shared/advice.ts";
 import { metabolicAge } from "../../shared/bodyAge.ts";
 import { mondayOf, recipeInputSchema, shoppingList } from "../../shared/diet.ts";
 import { foodTotals, MEALS, portionItemSchema } from "../../shared/food.ts";
@@ -37,6 +38,7 @@ import {
   toRecipeDto,
   weekOf,
 } from "../diet.ts";
+import { addAdvice, adviceOf, deleteAdvice, toAdviceDto } from "../advice.ts";
 import {
   activateRoutine,
   addWorkout,
@@ -1072,6 +1074,50 @@ export function registerTools(server: McpServer, auth: AuthInfo | undefined, col
         recipes: recipes.map((r) => r.title),
         items: shoppingList(recipes, days, servings).map((i) => ({ ...i, checked: checked.has(i.key) })),
       };
+    },
+  );
+
+  // ------------------------------------------------------------------- Advice
+
+  tool(
+    "save_advice",
+    {
+      title: "Send the person a piece of advice",
+      description:
+        "Saves personal advice in the app's Advice page (Consejos) and notifies the person's phone. First read the data it is about (get_body_summary, get_trends, list_food, list_health_days, get_diet, get_gym, list_workouts...) and list_advice, so it is new and not a repeat. One idea per piece: a short title that says what to do ('Sube a 140 g de proteína al día'), then a body of a few short paragraphs in the person's language with their own numbers (what you saw, why it matters, exactly what to do this week, how they will know it works). Not medical diagnoses: for lab values out of range or symptoms, advise seeing their doctor. topic: food, gym, body, sleep, activity or general. links: up to 3 https pages that back it up or show how (a MuscleWiki exercise, a guideline).",
+      inputSchema: {
+        title: z.string().min(1).max(120),
+        body: z.string().min(1).max(3_000),
+        topic: z.enum(ADVICE_TOPICS),
+        links: z.array(z.object({ url: z.string().regex(/^https:\/\//), label: z.string().max(60).optional() })).max(3).optional(),
+      },
+      annotations: WRITE,
+    },
+    async (args, ctx) => toAdviceDto(await addAdvice(ctx.c, push, ctx.user._id, args)),
+  );
+
+  tool(
+    "list_advice",
+    {
+      title: "Advice already sent",
+      description: "The advice already in the app, pinned first and then newest, with whether the person has seen it and which ones they pinned (the ones they care about). Read it before save_advice so you do not repeat yourself and can follow up on earlier advice.",
+      inputSchema: { limit: z.number().int().min(1).max(100).optional().describe("Default 30") },
+      annotations: READ,
+    },
+    async (args, ctx) => (await adviceOf(ctx.c, ctx.user._id, args.limit ?? 30)).map(toAdviceDto),
+  );
+
+  tool(
+    "delete_advice",
+    {
+      title: "Delete a piece of advice",
+      description: "Deletes advice that is wrong or no longer applies (its id comes from list_advice).",
+      inputSchema: { id: objectId },
+      annotations: DESTROY,
+    },
+    async (args, ctx) => {
+      if (!(await deleteAdvice(ctx.c, ctx.user._id, new ObjectId(args.id)))) throw new ToolProblem("No advice with that id.");
+      return { deleted: args.id };
     },
   );
 

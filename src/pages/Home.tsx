@@ -29,6 +29,7 @@ import { FlameIcon, BulbIcon } from "../icons.tsx";
 import { type MessageKey, useI18n } from "../i18n.tsx";
 import { ScrubLabel, useScrub } from "../charts.tsx";
 import { ReportCard } from "../reports.tsx";
+import { AdviceCard } from "./Advice.tsx";
 import {
   Avatar,
   Button,
@@ -1045,7 +1046,7 @@ function GoalsCard({ goals, measurements, profile }: { goals: GoalsDto; measurem
 // ---- The page --------------------------------------------------------------------------------
 
 /** The cards of Today that can be hidden or moved, in their original order. */
-const SECTIONS = ["days", "balance", "food", "weight", "today", "minis", "news", "weekly", "goals"] as const;
+const SECTIONS = ["days", "balance", "advice", "food", "weight", "today", "minis", "news", "weekly", "goals"] as const;
 type Section = (typeof SECTIONS)[number];
 type Layout = { order: Section[]; hidden: Section[] };
 const LAYOUT_KEY = "home-layout";
@@ -1061,7 +1062,13 @@ function readLayout(): Layout {
     if (!saved) return DEFAULT_LAYOUT;
     const known = (list: unknown) => (Array.isArray(list) ? list.filter((s): s is Section => SECTIONS.includes(s as Section)) : []);
     const order = known(saved.order);
-    return { order: [...order, ...SECTIONS.filter((s) => !order.includes(s))], hidden: known(saved.hidden) };
+    // A card added in a later version goes right after the card it follows by default.
+    for (const [i, s] of SECTIONS.entries()) {
+      if (order.includes(s)) continue;
+      const before = SECTIONS.slice(0, i).findLast((x) => order.includes(x));
+      order.splice(before ? order.indexOf(before) + 1 : 0, 0, s);
+    }
+    return { order, hidden: known(saved.hidden) };
   } catch {
     return DEFAULT_LAYOUT;
   }
@@ -1201,6 +1208,7 @@ export function HomePage({
 
   const cards: Record<Section, ReactNode> = {
     days: <DayStrip measurements={measurements} />,
+    advice: <AdviceCard />,
     balance: <BalanceCard profile={profile} measurements={measurements} connected={appleHealthConnected} achievements={achievements} />,
     food: <FoodCard connected={appleHealthConnected} />,
     weight: <WeightCard profile={profile} measurements={measurements} goals={goals} trendUnlocked={best !== null && best >= STREAK_UNLOCKS.trend} />,

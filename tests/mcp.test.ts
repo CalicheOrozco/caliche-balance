@@ -261,6 +261,25 @@ describe("Claude connector (MCP)", () => {
     expect((await tool(access, "list_workouts", {})).data.workouts).toHaveLength(1);
     expect((await tool(access, "create_routine", { name: "Mal", author: "claude", days: [{ name: "D", items: [{ exerciseId: "0123456789abcdef01234567" }] }] })).isError).toBe(true);
 
+    // Advice from Claude: saved, listed in the app, marked read, pinned and deleted.
+    const advice = await tool(access, "save_advice", {
+      title: "Sube a 140 g de proteína al día",
+      body: "Esta semana comiste 95 g al día en promedio.\nAgrega una porción de pollo en la comida.",
+      topic: "food",
+      links: [{ url: "https://www.example.org/proteina", label: "Guía" }],
+    });
+    expect(advice.isError).toBe(false);
+    expect(advice.data).toMatchObject({ topic: "food", pinned: false, readAt: null, links: [{ label: "Guía" }] });
+    expect((await tool(access, "list_advice", {})).data).toHaveLength(1);
+    expect((await tool(access, "save_advice", { title: "x", body: "y", topic: "astrology" })).isError).toBe(true);
+    const listed = (await agent.get("/api/advice")).body;
+    expect(listed.map((a: { title: string }) => a.title)).toEqual(["Sube a 140 g de proteína al día"]);
+    expect((await agent.post("/api/advice/read")).status).toBe(204);
+    expect((await agent.put(`/api/advice/${advice.data.id}/pin`).send({ pinned: true })).status).toBe(204);
+    expect((await agent.get("/api/advice")).body[0]).toMatchObject({ pinned: true, readAt: expect.any(String) });
+    expect((await tool(access, "delete_advice", { id: advice.data.id })).isError).toBe(false);
+    expect((await agent.get("/api/advice")).body).toEqual([]);
+
     const bad = await tool(access, "get_weigh_in", { id: "not-an-id" });
     expect(bad.isError).toBe(true);
 
