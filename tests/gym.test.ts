@@ -73,6 +73,9 @@ describe("gym", () => {
     expect(p).toMatchObject({ name: press.name, muscles: ["chest", "triceps", "shoulders"], links: [{ url: press.links[0]!.url, label: "MuscleWiki" }] });
     expect((await agent.post("/api/gym/exercises").send({ ...press, links: [{ url: "http://musclewiki.com/x" }] })).status).toBe(400);
     expect((await agent.post("/api/gym/exercises").send({ ...press, muscles: ["nose"] })).status).toBe(400);
+    expect(p.imageUrl).toBeNull();
+    expect((await agent.put(`/api/gym/exercises/${p.id}`).send({ ...press, imageUrl: "https://example.com/press.jpg" })).body.imageUrl).toBe("https://example.com/press.jpg");
+    expect((await agent.put(`/api/gym/exercises/${p.id}`).send({ ...press, imageUrl: "http://example.com/press.jpg" })).status).toBe(400);
 
     // The first routine becomes the active one.
     const routine = (

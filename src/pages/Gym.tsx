@@ -26,7 +26,7 @@ import {
 import { api } from "../api.ts";
 import { localIso } from "../foodData.ts";
 import { type MessageKey, useI18n } from "../i18n.tsx";
-import { fromLinkRows, LinkList, type LinkRow, LinksEditor, toLinkRows } from "../links.tsx";
+import { fromLinkRows, isVideo, LinkList, type LinkRow, LinksEditor, toLinkRows } from "../links.tsx";
 import { Avatar, BackLink, Button, Callout, Card, Field, Modal, PageHeader, Segmented, useFormat } from "../ui.tsx";
 
 /** A number as typed, with a comma or a dot; null when empty or not a number. */
@@ -69,9 +69,25 @@ function usePrescription() {
       .join(" · ");
 }
 
-function ExerciseThumb({ exercise, size = 44 }: { exercise?: Pick<ExerciseDto, "emoji">; size?: number }) {
+/**
+ * The exercise's picture; without one (or when it fails) the first frame of its first video link,
+ * then its emoji.
+ */
+function ExerciseThumb({ exercise, size = 44, className = "" }: { exercise?: Partial<Pick<ExerciseDto, "emoji" | "imageUrl" | "links">>; size?: number; className?: string }) {
+  const [broken, setBroken] = useState<string | null>(null);
+  const box = { width: size, height: size };
+  const image = exercise?.imageUrl && broken !== exercise.imageUrl ? exercise.imageUrl : null;
+  const video = exercise?.links?.find((l) => isVideo(l.url))?.url;
+  const shell = `shrink-0 rounded-2xl ${className}`;
+  if (image) {
+    return <img src={image} alt="" style={box} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(image)} className={`${shell} object-cover`} />;
+  }
+  if (video && broken !== video) {
+    // "#t=0.1" makes Safari draw that frame without playing; nothing more than its metadata loads.
+    return <video src={`${video}#t=0.1`} muted playsInline preload="metadata" style={box} onError={() => setBroken(video)} className={`${shell} bg-black object-cover`} aria-hidden />;
+  }
   return (
-    <span style={{ width: size, height: size, fontSize: size * 0.5 }} className="flex shrink-0 items-center justify-center rounded-2xl bg-brand-soft" aria-hidden>
+    <span style={{ ...box, fontSize: size * 0.5 }} className={`${shell} flex items-center justify-center bg-brand-soft`} aria-hidden>
       {exercise?.emoji || "🏋️"}
     </span>
   );
@@ -650,6 +666,7 @@ function ExerciseForm({ exercise }: { exercise?: ExerciseDto }) {
   const refresh = useRefreshGym();
   const [name, setName] = useState(exercise?.name ?? "");
   const [emoji, setEmoji] = useState(exercise?.emoji ?? "");
+  const [imageUrl, setImageUrl] = useState(exercise?.imageUrl ?? "");
   const [kind, setKind] = useState<ExerciseKind>(exercise?.kind ?? "strength");
   const [muscles, setMuscles] = useState<Muscle[]>(exercise?.muscles ?? []);
   const [equipment, setEquipment] = useState(exercise?.equipment ?? "");
@@ -674,6 +691,7 @@ function ExerciseForm({ exercise }: { exercise?: ExerciseDto }) {
     save.mutate({
       name: name.trim(),
       emoji: emoji.trim() || null,
+      imageUrl: imageUrl.trim() || null,
       kind,
       muscles,
       equipment: equipment.trim() || null,
@@ -689,7 +707,7 @@ function ExerciseForm({ exercise }: { exercise?: ExerciseDto }) {
       <h1 className="px-1 text-[28px] leading-8.5 font-extrabold tracking-[-0.02em]">{t(exercise ? "gym.form.editExerciseTitle" : "gym.form.newExerciseTitle")}</h1>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <div className="flex items-end gap-3">
-          <ExerciseThumb exercise={{ emoji }} size={54} />
+          <ExerciseThumb exercise={{ emoji, imageUrl: /^https:\/\//.test(imageUrl.trim()) ? imageUrl.trim() : null, links: fromLinkRows(links) }} size={54} />
           <div className="w-20">
             <Field label={t("gym.form.emoji")} value={emoji} onChange={(e) => setEmoji(e.target.value)} maxLength={16} />
           </div>
@@ -730,6 +748,7 @@ function ExerciseForm({ exercise }: { exercise?: ExerciseDto }) {
           onChange={(e) => setMet(e.target.value)}
           help={tf("gym.form.metHint", { strength: f.number(DEFAULT_MET.strength), cardio: f.number(DEFAULT_MET.cardio), mobility: f.number(DEFAULT_MET.mobility) })}
         />
+        <Field label={t("gym.form.imageUrl")} type="url" inputMode="url" placeholder="https://" help={t("gym.form.imageHint")} value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} />
         <LinksEditor rows={links} onChange={setLinks} title={t("gym.form.links")} hint={t("gym.form.linksHint")} labelPlaceholder="MuscleWiki" />
         <div className="flex flex-col gap-2">
           <span className="text-[13px] font-bold text-ink-2">{t("gym.form.steps")}</span>

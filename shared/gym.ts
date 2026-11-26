@@ -55,6 +55,14 @@ export const DEFAULT_MET: Record<ExerciseKind, number> = { strength: 5, cardio: 
 export const exerciseInputSchema = z.object({
   name: text(120).min(1),
   emoji: text(16).nullable().optional(),
+  /** A picture on the internet; without it the first frame of a video link, then the emoji. */
+  imageUrl: z
+    .string()
+    .trim()
+    .max(1_000)
+    .regex(/^https:\/\//, "https-only")
+    .nullable()
+    .optional(),
   kind: z.enum(EXERCISE_KINDS),
   /** The first one is the main muscle. */
   muscles: z.array(z.enum(MUSCLES)).min(1).max(6),
@@ -73,6 +81,7 @@ export interface ExerciseDto {
   id: string;
   name: string;
   emoji: string | null;
+  imageUrl: string | null;
   kind: ExerciseKind;
   muscles: Muscle[];
   equipment: string | null;

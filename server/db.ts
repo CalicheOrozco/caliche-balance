@@ -209,6 +209,8 @@ export interface ExerciseDoc {
   userId: ObjectId;
   name: string;
   emoji: string | null;
+  /** Missing on exercises saved before pictures existed. */
+  imageUrl?: string | null;
   kind: ExerciseKind;
   muscles: Muscle[];
   equipment: string | null;

@@ -30,6 +30,7 @@ export function toExerciseDto(d: ExerciseDoc): ExerciseDto {
     id: d._id.toHexString(),
     name: d.name,
     emoji: d.emoji,
+    imageUrl: d.imageUrl ?? null,
     kind: d.kind,
     muscles: d.muscles,
     equipment: d.equipment,
@@ -68,6 +69,7 @@ function exerciseFields(raw: ExerciseInput) {
   return {
     name: e.name,
     emoji: e.emoji || null,
+    imageUrl: e.imageUrl || null,
     kind: e.kind,
     muscles: [...new Set(e.muscles)],
     equipment: e.equipment || null,
