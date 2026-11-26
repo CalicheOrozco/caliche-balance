@@ -207,7 +207,7 @@ La lógica vive en `server/diet.ts`, compartida por la API (`/api/diet/...`) y e
 
 ## Gym
 
-**Actividad** tiene dos secciones: **Resumen** (lo de Apple Salud) y **Gym**. La rutina la arma Claude con el conector: le mandas fotos de tu gym y la guarda con los ejercicios que ese equipo permite.
+**Gym** tiene su propio botón en la barra, junto a Comida. La rutina la arma Claude con el conector: le mandas fotos de tu gym y la guarda con los ejercicios que ese equipo permite.
 
 - **Ejercicios** (`exercises`): nombre, tipo (fuerza, cardio o movilidad), músculos (el primero es el principal) y con ellos la zona del cuerpo, equipo, pasos, nota, su MET y hasta 5 enlaces; Claude siempre pone el de MuscleWiki, con el video y la explicación.
 - **Rutinas** (`routines`): de Claude, de tu entrenador o tuyas, con días de entrenamiento (con día de la semana opcional) y en cada uno los ejercicios con series, repeticiones, peso, minutos y descanso. Solo una está activa; las demás se archivan. Se ve **por día**, **por músculo** o **por zona** (tren superior, abdomen y espalda baja, tren inferior, cuerpo completo y cardio).

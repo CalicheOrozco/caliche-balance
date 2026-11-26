@@ -1,8 +1,6 @@
 /* Text for the gym: routines, exercises and sessions. Every key needs both languages. */
 const es = {
-  "gym.tabs": "Secciones de actividad",
-  "gym.tabSummary": "Resumen",
-  "gym.tabGym": "Gym",
+  "nav.exercise": "Gym",
   "gym.noRoutine": "Todavía no tienes una rutina",
   "gym.noRoutineBody":
     "Mándale a Claude fotos de tu gym y pídele una rutina: la guarda aquí por días, con los ejercicios que puedes hacer con ese equipo, sus series, el peso para empezar y el video de cada uno en MuscleWiki.",
@@ -43,7 +41,6 @@ const es = {
   "gym.logKcal": "Calorías estimadas",
   "gym.logSave": "Guardar sesión",
   "gym.logNothing": "Deja al menos un ejercicio.",
-  "gym.back": "Gym",
   "gym.notFound": "No encontramos este ejercicio.",
   "gym.equipment": "Equipo",
   "gym.how": "Cómo se hace",
@@ -83,9 +80,7 @@ const es = {
 export const gymCopy = {
   es,
   en: {
-    "gym.tabs": "Activity sections",
-    "gym.tabSummary": "Summary",
-    "gym.tabGym": "Gym",
+    "nav.exercise": "Gym",
     "gym.noRoutine": "You have no routine yet",
     "gym.noRoutineBody":
       "Send Claude photos of your gym and ask for a routine: it saves it here by day, with the exercises that gym's equipment allows, their sets, a starting weight and each one's MuscleWiki video.",
@@ -126,7 +121,6 @@ export const gymCopy = {
     "gym.logKcal": "Estimated calories",
     "gym.logSave": "Save session",
     "gym.logNothing": "Keep at least one exercise.",
-    "gym.back": "Gym",
     "gym.notFound": "We could not find this exercise.",
     "gym.equipment": "Equipment",
     "gym.how": "How to do it",

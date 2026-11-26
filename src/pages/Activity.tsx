@@ -9,7 +9,6 @@ import { fromKilograms, type MeasurementDto, type UserDto } from "../../shared/s
 import { api, useMeasurements } from "../api.ts";
 import { AppleHealthCard, HealthTodayCard, lastActiveIndex, nightScore, SleepCard, useHealthDays } from "../appleHealth.tsx";
 import { type Row, type Series, Spark, TrendChart } from "../charts.tsx";
-import { ActivityTabs } from "./Gym.tsx";
 import { type MessageKey, useI18n } from "../i18n.tsx";
 import { DatePicker } from "../DatePicker.tsx";
 import { BulbIcon } from "../icons.tsx";
@@ -371,12 +370,9 @@ export function ActivityPage({ user }: { user: UserDto }) {
   const lastSync = user.appleHealth?.lastSyncAt ?? null;
 
   const header = (
-    <>
-      <PageHeader title={t("nav.activity")} subtitle={lastSync ? tf("act.source", { when: ago(lastSync) }) : t("act.sourceNever")}>
-        <Avatar to="/yo" />
-      </PageHeader>
-      <ActivityTabs />
-    </>
+    <PageHeader title={t("nav.activity")} subtitle={lastSync ? tf("act.source", { when: ago(lastSync) }) : t("act.sourceNever")}>
+      <Avatar to="/yo" />
+    </PageHeader>
   );
 
   if (!connected) {

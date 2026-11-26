@@ -5,7 +5,7 @@ import type { UserDto } from "../shared/schemas.ts";
 import { useMe, useMeasurements } from "./api.ts";
 import { useRememberPage } from "./backTo.ts";
 import { Controls } from "./Controls.tsx";
-import { ForkKnifeIcon, ScaleIcon } from "./icons.tsx";
+import { DumbbellIcon, ForkKnifeIcon, ScaleIcon } from "./icons.tsx";
 import { useOnline } from "./offline.ts";
 import { type MessageKey, useI18n } from "./i18n.tsx";
 import { AddPage } from "./pages/Add.tsx";
@@ -48,11 +48,12 @@ const TABS_LEFT: Tab[] = [
 ];
 const TABS_RIGHT: Tab[] = [
   { to: "/comida", key: "nav.food", Icon: ForkKnifeIcon },
+  { to: "/ejercicio", key: "nav.exercise", Icon: DumbbellIcon },
   { to: "/actividad", key: "nav.activity", Icon: FiActivity },
 ];
 
 /** Pages opened from somewhere else: they have a way back instead of the tab bar. */
-const PUSHED = ["/agregar", "/medicion/", "/yo", "/ajustes", "/actividad/pasos", "/actividad/ejercicio/", "/historial", "/estudios/", "/comida/receta", "/comida/plan"];
+const PUSHED = ["/agregar", "/medicion/", "/yo", "/ajustes", "/actividad/pasos", "/ejercicio/", "/historial", "/estudios/", "/comida/receta", "/comida/plan"];
 
 function TabLink({ tab }: { tab: Tab }) {
   const { t } = useI18n();
@@ -61,7 +62,7 @@ function TabLink({ tab }: { tab: Tab }) {
       to={tab.to}
       end={tab.to === "/"}
       className={({ isActive }) =>
-        `flex h-14 min-w-14 flex-col items-center justify-center gap-0.75 text-[11px] font-extrabold transition active:scale-95 ${isActive ? "text-brand" : "text-muted"}`
+        `flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.75 text-[10.5px] font-extrabold tracking-[-0.01em] whitespace-nowrap transition active:scale-95 ${isActive ? "text-brand" : "text-muted"}`
       }
     >
       <tab.Icon size={22} strokeWidth={2.2} />
@@ -75,7 +76,7 @@ function TabBar() {
   return (
     <nav
       aria-label={t("nav.main")}
-      className="fixed inset-x-4 bottom-[max(env(safe-area-inset-bottom),12px)] z-30 mx-auto flex h-18 max-w-99.5 items-center justify-around rounded-[36px] border border-line bg-(--tab-bg) px-2 shadow-(--tab-shadow) backdrop-blur-xl"
+      className="fixed inset-x-4 bottom-[max(env(safe-area-inset-bottom),12px)] z-30 mx-auto flex h-18 max-w-99.5 items-center justify-between rounded-[36px] border border-line bg-(--tab-bg) px-1.5 shadow-(--tab-shadow) backdrop-blur-xl"
     >
       {TABS_LEFT.map((tab) => (
         <TabLink key={tab.to} tab={tab} />
@@ -83,7 +84,7 @@ function TabBar() {
       <Link
         to="/agregar"
         aria-label={t("nav.addMeasurement")}
-        className="flex h-14 w-14 items-center justify-center rounded-full bg-brand text-brand-ink shadow-(--fab-shadow) transition active:scale-95"
+        className="mx-1 flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand text-brand-ink shadow-(--fab-shadow) transition active:scale-95"
       >
         <FiPlus size={26} strokeWidth={2.6} aria-hidden />
       </Link>
@@ -240,8 +241,9 @@ function SignedIn({ user }: { user: UserDto }) {
               ["/comida/receta/:id/editar", <RecipeFormPage />],
               ["/comida/plan/nuevo", <PlanFormPage />],
               ["/comida/plan/:id/editar", <PlanFormPage />],
-              ["/actividad/gym", <GymPage />],
-              ["/actividad/ejercicio/:id", <ExercisePage />],
+              ["/ejercicio", <GymPage />],
+              ["/ejercicio/:id", <ExercisePage />],
+              ["/actividad/gym", <Navigate to="/ejercicio" replace />],
             ] as const
           ).map(([path, page]) => (
             <Route key={path} path={path} element={<Suspense fallback={<p className="py-10 text-center text-muted">…</p>}>{page}</Suspense>} />

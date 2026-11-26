@@ -20,7 +20,7 @@ import {
 import { api } from "../api.ts";
 import { localIso } from "../foodData.ts";
 import { type MessageKey, useI18n } from "../i18n.tsx";
-import { Avatar, BackLink, Button, Callout, Card, Modal, PageHeader, Segmented, TabPills, useFormat } from "../ui.tsx";
+import { Avatar, BackLink, Button, Callout, Card, Modal, PageHeader, Segmented, useFormat } from "../ui.tsx";
 
 /** A number as typed, with a comma or a dot; null when empty or not a number. */
 function parseNum(s: string): number | null {
@@ -37,20 +37,6 @@ export function useGym() {
 function useRefreshGym() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: ["gym"] });
-}
-
-/** "Actividad" with its sections: today's summary and the gym. */
-export function ActivityTabs() {
-  const { t } = useI18n();
-  return (
-    <TabPills
-      label={t("gym.tabs")}
-      tabs={[
-        { to: "/actividad", label: t("gym.tabSummary") },
-        { to: "/actividad/gym", label: t("gym.tabGym") },
-      ]}
-    />
-  );
 }
 
 const muscleKey = (m: Muscle) => `gym.muscle.${m}` as MessageKey;
@@ -101,12 +87,9 @@ export function GymPage() {
     onSuccess: refresh,
   });
   const header = (
-    <>
-      <PageHeader title={t("nav.activity")}>
-        <Avatar to="/yo" />
-      </PageHeader>
-      <ActivityTabs />
-    </>
+    <PageHeader title={t("nav.exercise")}>
+      <Avatar to="/yo" />
+    </PageHeader>
   );
   if (!gym) {
     return (
@@ -178,7 +161,7 @@ export function GymPage() {
             <FiChevronDown className="text-muted transition group-open:rotate-180" aria-hidden />
           </summary>
           {gym.exercises.map((e) => (
-            <Link key={e.id} to={`/actividad/ejercicio/${e.id}`} className="flex items-center gap-3 border-t border-line px-4 py-2.5">
+            <Link key={e.id} to={`/ejercicio/${e.id}`} className="flex items-center gap-3 border-t border-line px-4 py-2.5">
               <ExerciseThumb exercise={e} size={36} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-sm font-bold">{e.name}</span>
@@ -230,7 +213,7 @@ function ItemRow({ item, exercise, bodyKg, aside }: { item: RoutineItem; exercis
   const prescription = usePrescription();
   const kcal = itemKcal(item, exercise, bodyKg);
   return (
-    <Link to={`/actividad/ejercicio/${item.exerciseId}`} className="flex min-h-15 items-center gap-3 border-t border-line px-4 py-2.5 first:border-t-0">
+    <Link to={`/ejercicio/${item.exerciseId}`} className="flex min-h-15 items-center gap-3 border-t border-line px-4 py-2.5 first:border-t-0">
       <ExerciseThumb exercise={exercise} size={40} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-[15px] leading-5 font-bold">{exercise?.name ?? "?"}</span>
@@ -526,10 +509,10 @@ export function ExercisePage() {
     mutationFn: () => api.deleteExercise(id!),
     onSuccess: async () => {
       await refresh();
-      navigate("/actividad/gym", { replace: true });
+      navigate("/ejercicio", { replace: true });
     },
   });
-  const back = <BackLink to="/actividad/gym" label={t("gym.back")} />;
+  const back = <BackLink to="/ejercicio" label={t("nav.exercise")} />;
   if (!gym || !exercise) {
     return (
       <div className="flex flex-col gap-3.5">
