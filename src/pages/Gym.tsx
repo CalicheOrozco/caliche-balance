@@ -199,27 +199,19 @@ export function GymPage() {
 
       <Sessions workouts={gym.workouts} />
 
-      {gym.exercises.length > 0 && (
-        <details className="group overflow-hidden rounded-3xl border border-line bg-surface shadow-card">
-          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 [&::-webkit-details-marker]:hidden">
-            <span className="flex flex-col">
-              <span className="text-[15px] font-extrabold">{t("gym.allExercises")}</span>
-              <span className="text-xs font-semibold text-muted">{tf("gym.exercisesCount", { n: gym.exercises.length })}</span>
-            </span>
-            <FiChevronDown className="text-muted transition group-open:rotate-180" aria-hidden />
-          </summary>
-          {gym.exercises.map((e) => (
-            <Link key={e.id} to={`/ejercicio/${e.id}`} className="flex items-center gap-3 border-t border-line px-4 py-2.5">
-              <ExerciseThumb exercise={e} size={36} />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-bold">{e.name}</span>
-                <span className="truncate text-xs font-semibold text-muted">{e.muscles.map((m) => t(muscleKey(m))).join(", ")}</span>
-              </span>
-              <FiChevronRight size={16} className="text-muted" aria-hidden />
-            </Link>
+      <Link to="/ejercicio/banco" className="flex items-center gap-3 rounded-3xl border border-line bg-surface p-4 shadow-card">
+        <span className="flex -space-x-2" aria-hidden>
+          {gym.exercises.slice(0, 3).map((e) => (
+            <ExerciseThumb key={e.id} exercise={e} size={36} className="ring-2 ring-surface" />
           ))}
-        </details>
-      )}
+          {gym.exercises.length === 0 && <ExerciseThumb size={36} />}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-[15px] font-extrabold">{t("gym.bank")}</span>
+          <span className="text-xs font-semibold text-muted">{tf("gym.exercisesCount", { n: gym.exercises.length })}</span>
+        </span>
+        <FiChevronRight size={18} strokeWidth={2.4} className="shrink-0 text-muted" aria-hidden />
+      </Link>
 
       {archived.length > 0 && (
         <details className="group overflow-hidden rounded-3xl border border-line bg-surface shadow-card">
@@ -561,9 +553,10 @@ export function ExercisePage() {
       </div>
     );
   }
-  const uses = gym.routines
-    .filter((r) => r.active)
-    .flatMap((r) => r.days.flatMap((day) => day.items.filter((i) => i.exerciseId === exercise.id).map((item) => ({ day, item }))));
+  // Every routine that uses it, the active one first (routines come active first).
+  const uses = gym.routines.flatMap((routine) =>
+    routine.days.flatMap((day) => day.items.filter((i) => i.exerciseId === exercise.id).map((item) => ({ routine, day, item }))),
+  );
   return (
     <div className="flex flex-col gap-3.5">
       {back}
@@ -599,9 +592,15 @@ export function ExercisePage() {
       {uses.length > 0 && (
         <Section title={t("gym.inRoutine")}>
           <Card padded={false}>
-            {uses.map(({ day, item }, i) => (
+            {uses.map(({ routine, day, item }, i) => (
               <div key={i} className="flex min-h-12 items-center justify-between gap-3 border-t border-line px-4 py-2 first:border-t-0">
-                <span className="min-w-0 text-sm font-bold">{day.name}</span>
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-sm font-bold">{day.name}</span>
+                  <span className="text-xs font-semibold text-muted">
+                    {routine.name}
+                    {routine.active && <span className="font-bold text-brand-text"> · {t("gym.activeTag")}</span>}
+                  </span>
+                </span>
                 <span className="shrink-0 text-xs font-bold text-ink-2">{prescription(item)}</span>
               </div>
             ))}
@@ -674,6 +673,104 @@ function PrefsModal({ prefs, onClose }: { prefs: GymPrefs; onClose: () => void }
         </Button>
       </div>
     </Modal>
+  );
+}
+
+// ---- Exercise bank ------------------------------------------------------------------------------
+
+const fold = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase();
+
+/** Every saved exercise, to find one and reuse it in any routine; search and filter by muscle. */
+export function ExerciseBankPage() {
+  const { t, tf } = useI18n();
+  const query = useGym();
+  const gym = query.data;
+  const [search, setSearch] = useState("");
+  const [muscle, setMuscle] = useState<Muscle | "all">("all");
+  const exercises = gym?.exercises ?? [];
+  const routinesOf = (id: string) => (gym?.routines ?? []).filter((r) => r.days.some((d) => d.items.some((i) => i.exerciseId === id))).length;
+  const muscles = MUSCLES.filter((m) => exercises.some((e) => e.muscles.includes(m)));
+  const words = fold(search).split(/\s+/).filter(Boolean);
+  const shown = exercises.filter((e) => {
+    if (muscle !== "all" && !e.muscles.includes(muscle)) return false;
+    const haystack = fold([e.name, e.equipment ?? "", ...e.muscles.map((m) => t(muscleKey(m)))].join(" "));
+    return words.every((w) => haystack.includes(w));
+  });
+  return (
+    <div className="flex flex-col gap-3.5">
+      <BackLink to="/ejercicio" label={t("nav.exercise")} />
+      <div className="flex items-end justify-between gap-3 px-1">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h1 className="text-[28px] leading-8.5 font-extrabold tracking-[-0.02em]">{t("gym.bank")}</h1>
+          <p className="text-[13px] font-semibold text-muted">{t("gym.bankHint")}</p>
+        </div>
+        <Link to="/ejercicio/nuevo" aria-label={t("gym.newExercise")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-brand-ink">
+          <FiPlus size={20} strokeWidth={2.6} aria-hidden />
+        </Link>
+      </div>
+      {!gym ? (
+        <p className="py-10 text-center text-muted">…</p>
+      ) : exercises.length === 0 ? (
+        <Card className="flex flex-col gap-3">
+          <p className="text-[15px] font-medium text-ink-2">{t("gym.bankEmpty")}</p>
+          <Link to="/ejercicio/nuevo" className="flex min-h-12 items-center justify-center gap-1.5 rounded-2xl bg-brand px-3 text-[15px] font-extrabold text-brand-ink">
+            <FiPlus size={17} strokeWidth={2.6} aria-hidden /> {t("gym.newExercise")}
+          </Link>
+        </Card>
+      ) : (
+        <>
+          <input
+            type="search"
+            aria-label={t("gym.bankSearch")}
+            placeholder={t("gym.bankSearch")}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className={`${input} h-12.5 px-4`}
+          />
+          {muscles.length > 1 && (
+            <div role="group" aria-label={t("gym.form.muscles")} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+              {(["all", ...muscles] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={muscle === m}
+                  onClick={() => setMuscle(m)}
+                  className={`min-h-9 shrink-0 rounded-full px-3.5 text-sm font-bold ${muscle === m ? "bg-brand text-brand-ink" : "bg-surface-2 text-ink-2"}`}
+                >
+                  {m === "all" ? t("gym.bankAll") : t(muscleKey(m))}
+                </button>
+              ))}
+            </div>
+          )}
+          {shown.length === 0 ? (
+            <Card className="text-center text-sm font-semibold text-ink-2">{t("gym.bankNoMatch")}</Card>
+          ) : (
+            <Card padded={false}>
+              {shown.map((e) => {
+                const n = routinesOf(e.id);
+                return (
+                  <Link key={e.id} to={`/ejercicio/${e.id}`} className="flex min-h-16 items-center gap-3 border-t border-line px-4 py-2.5 first:border-t-0">
+                    <ExerciseThumb exercise={e} size={48} />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="text-[15px] leading-5 font-bold">{e.name}</span>
+                      <span className="truncate text-xs font-semibold text-muted">
+                        {[e.muscles.map((m) => t(muscleKey(m))).join(", "), e.equipment].filter(Boolean).join(" · ")}
+                      </span>
+                      {n > 0 && <span className="text-xs font-bold text-brand-text">{n === 1 ? t("gym.inRoutinesOne") : tf("gym.inRoutines", { n })}</span>}
+                    </span>
+                    <FiChevronRight size={16} className="shrink-0 text-muted" aria-hidden />
+                  </Link>
+                );
+              })}
+            </Card>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -990,10 +1087,18 @@ function RoutineForm({ gym, routine }: { gym: GymDto; routine?: RoutineDto }) {
                 className={input}
               >
                 <option value="">{t("gym.form.addExercise")}…</option>
-                {gym.exercises.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.name} · {e.muscles.map((m) => t(muscleKey(m))).join(", ")}
-                  </option>
+                {/* The bank grouped by main muscle, so a long list is easy to scan. */}
+                {MUSCLES.filter((m) => gym.exercises.some((e) => e.muscles[0] === m)).map((m) => (
+                  <optgroup key={m} label={t(muscleKey(m))}>
+                    {gym.exercises
+                      .filter((e) => e.muscles[0] === m)
+                      .map((e) => (
+                        <option key={e.id} value={e.id}>
+                          {e.name}
+                          {e.equipment ? ` · ${e.equipment}` : ""}
+                        </option>
+                      ))}
+                  </optgroup>
                 ))}
               </select>
             )}

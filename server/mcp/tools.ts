@@ -1239,7 +1239,7 @@ export function registerTools(server: McpServer, auth: AuthInfo | undefined, col
     {
       title: "Create a gym routine",
       description:
-        "Creates a gym routine with its training days and the exercises of each, in order, with sets, reps, suggested weight and rest. Read get_gym's preferences first and follow them (goal, equipment, likes, dislikes, injuries, schedule). Use only the equipment listed there or seen in photos the person sends; save new equipment with set_gym_preferences. Each exercise is an existing id from get_gym or a new exercise created on the way (see save_exercise: muscles, MET and a MuscleWiki link). Calories are estimated by the app; leave kcal out. By default it becomes the active routine and the previous one is archived (kept).",
+        "Creates a gym routine with its training days and the exercises of each, in order, with sets, reps, suggested weight and rest. Read get_gym's preferences first and follow them (goal, equipment, likes, dislikes, injuries, schedule). Use only the equipment listed there or seen in photos the person sends; save new equipment with set_gym_preferences. The person's exercises are a bank shared by all routines: reuse an existing exercise from get_gym by its exerciseId whenever it is the same movement, and create a new one on the way only when it is not there yet (see save_exercise: muscles, MET, MuscleWiki page and video). Calories are estimated by the app; leave kcal out. By default it becomes the active routine and the previous one is archived (kept).",
       inputSchema: { ...routineShape, activate: z.boolean().optional().describe("Default true") },
       annotations: WRITE,
     },

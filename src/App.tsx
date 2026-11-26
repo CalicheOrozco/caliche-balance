@@ -33,6 +33,7 @@ const ShoppingPage = lazy(() => import("./pages/Diet.tsx").then((m) => ({ defaul
 const AdvicePage = lazy(() => import("./pages/Advice.tsx").then((m) => ({ default: m.AdvicePage })));
 const GymPage = lazy(() => import("./pages/Gym.tsx").then((m) => ({ default: m.GymPage })));
 const ExercisePage = lazy(() => import("./pages/Gym.tsx").then((m) => ({ default: m.ExercisePage })));
+const ExerciseBankPage = lazy(() => import("./pages/Gym.tsx").then((m) => ({ default: m.ExerciseBankPage })));
 const ExerciseFormPage = lazy(() => import("./pages/Gym.tsx").then((m) => ({ default: m.ExerciseFormPage })));
 const RoutineFormPage = lazy(() => import("./pages/Gym.tsx").then((m) => ({ default: m.RoutineFormPage })));
 const PortionsPage = lazy(() => import("./pages/Diet.tsx").then((m) => ({ default: m.PortionsPage })));
@@ -245,6 +246,7 @@ function SignedIn({ user }: { user: UserDto }) {
               ["/consejos", <AdvicePage />],
               ["/ejercicio", <GymPage />],
               ["/ejercicio/:id", <ExercisePage />],
+              ["/ejercicio/banco", <ExerciseBankPage />],
               ["/ejercicio/nuevo", <ExerciseFormPage />],
               ["/ejercicio/:id/editar", <ExerciseFormPage />],
               ["/ejercicio/rutina/nueva", <RoutineFormPage />],
