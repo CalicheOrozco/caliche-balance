@@ -367,16 +367,22 @@ export function StreakCard({
   );
 }
 
-/** Freezes in hand as small shields, MAX_FREEZES slots. */
+/** Freezes in hand as shields, filled for each one held out of MAX_FREEZES, named underneath. */
 function FreezeTokens({ s, tone }: { s: Streak; tone: "hero" | "card" }) {
   const { tf } = useI18n();
-  const on = tone === "hero" ? "bg-hero-a" : "bg-brand";
-  const off = tone === "hero" ? "bg-hero-track" : "bg-track";
+  const box = tone === "hero" ? "bg-hero-track" : "bg-surface-2";
+  const on = tone === "hero" ? "fill-current text-hero-a" : "fill-current text-brand";
+  const off = tone === "hero" ? "text-hero-muted opacity-60" : "text-muted opacity-60";
   return (
-    <div className="flex shrink-0 gap-1" role="img" aria-label={tf("aw.freezesLabel", { n: s.freezes, max: MAX_FREEZES })}>
-      {Array.from({ length: MAX_FREEZES }, (_, i) => (
-        <span key={i} className={`h-8 w-7 rounded-[8px_8px_14px_14px] ${i < s.freezes ? on : off}`} />
-      ))}
+    <div className={`flex shrink-0 flex-col items-center gap-1 rounded-2xl px-2.5 py-2 ${box}`} role="img" aria-label={tf("aw.freezesLabel", { n: s.freezes, max: MAX_FREEZES })}>
+      <span className="flex gap-0.5" aria-hidden>
+        {Array.from({ length: MAX_FREEZES }, (_, i) => (
+          <FiShield key={i} size={20} strokeWidth={2.2} className={i < s.freezes ? on : off} />
+        ))}
+      </span>
+      <span className="text-[11px] leading-3 font-extrabold whitespace-nowrap" aria-hidden>
+        {tf("aw.freezesShort", { n: s.freezes, max: MAX_FREEZES })}
+      </span>
     </div>
   );
 }
@@ -389,7 +395,7 @@ const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSta
  * current streak), days a freeze covered, days missed and the days still ahead this week.
  */
 function WeighGrid({ s }: { s: Streak }) {
-  const { tf, locale } = useI18n();
+  const { t, tf, locale } = useI18n();
   const measurements = useMeasurements().data ?? [];
   const weighed = new Set(measurements.map((m) => isoOf(new Date(m.measuredAt))));
   const frozen = new Set(s.frozenDays);
@@ -448,6 +454,20 @@ function WeighGrid({ s }: { s: Streak }) {
         {months.map((m, i) => (
           <span key={i} className="overflow-visible whitespace-nowrap first-letter:uppercase">
             {m.replace(".", "")}
+          </span>
+        ))}
+      </div>
+      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-bold text-hero-muted" aria-hidden>
+        {(
+          [
+            ["bg-hero-a", "aw.legendWeighed"],
+            ["border-2 border-hero-a", "aw.legendFrozen"],
+            ["bg-hero-track", "aw.legendMissed"],
+          ] as const
+        ).map(([swatch, key]) => (
+          <span key={key} className="flex items-center gap-1.5">
+            <span className={`h-3 w-3 rounded-[3px] ${swatch}`} />
+            {t(key)}
           </span>
         ))}
       </div>
