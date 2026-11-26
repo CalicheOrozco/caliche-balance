@@ -27,6 +27,22 @@ registerSW({
   },
 });
 
+// A screen is a separate file named after its contents, so a deploy replaces it. A page still
+// running the previous version then asks for a file that is gone and would stay blank: reload it
+// once to get the new version, but never more than once a minute, so a real outage cannot loop.
+const RELOADED_AT = "chunk-reload-at";
+window.addEventListener("vite:preloadError", (event) => {
+  try {
+    const last = Number(sessionStorage.getItem(RELOADED_AT) ?? 0);
+    if (Date.now() - last < 60_000) return;
+    sessionStorage.setItem(RELOADED_AT, String(Date.now()));
+  } catch {
+    // Without storage, still reload: a blank screen is worse.
+  }
+  event.preventDefault();
+  window.location.reload();
+});
+
 const queryClient = new QueryClient({
   defaultOptions: {
     // Restored data must not be garbage-collected before the screens use it. Infinity (no cleanup)
