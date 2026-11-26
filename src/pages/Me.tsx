@@ -311,8 +311,63 @@ function WaistCard({ profile, measurements }: { profile: ProfileDto; measurement
         </>
       )}
       {save.error && <p className="text-sm font-semibold text-bad-text">{te(save.error)}</p>}
+      <WaistHistory profile={profile} measurements={measurements} />
       <p className="text-xs font-semibold text-muted">{t("waistSources")}</p>
     </Card>
+  );
+}
+
+/** Every waist measured, newest first, with the change from the one before; each opens its weigh-in. */
+function WaistHistory({ profile, measurements }: { profile: ProfileDto; measurements: MeasurementDto[] }) {
+  const { t, tf, locale } = useI18n();
+  const f = useFormat();
+  const inches = profile.unit === "lb";
+  const waists = measurements.filter((m) => m.waistCm !== null);
+  if (waists.length === 0) return null;
+  const value = (cm: number) => (inches ? f.number(cm / CM_PER_IN) : f.number(cm, cm % 1 ? 1 : 0));
+  const unit = inches ? "in" : "cm";
+  const delta = (cm: number) => signed(inches ? cm / CM_PER_IN : cm, (n) => f.number(n, 1));
+  const first = waists[waists.length - 1]!;
+  const total = waists[0]!.waistCm! - first.waistCm!;
+  return (
+    <details className="group -mx-1 overflow-hidden rounded-2xl border border-line">
+      <summary className="flex min-h-13 cursor-pointer list-none items-center justify-between gap-3 px-4 [&::-webkit-details-marker]:hidden">
+        <span className="flex flex-col">
+          <span className="text-[15px] font-extrabold">{t("me.waistHistory")}</span>
+          <span className="text-xs font-semibold text-muted">
+            {tf("me.waistHistoryCount", { n: waists.length })}
+            {waists.length > 1 && ` · ${tf("me.waistChangeAll", { change: `${delta(total)} ${unit}`, date: f.date(first.measuredAt) })}`}
+          </span>
+        </span>
+        <FiChevronDown className="shrink-0 text-muted transition group-open:rotate-180" aria-hidden />
+      </summary>
+      {waists.map((m, i) => {
+        const older = waists[i + 1];
+        const change = older ? m.waistCm! - older.waistCm! : null;
+        const d = new Date(m.measuredAt);
+        return (
+          <Link key={m.id} to={`/medicion/${m.id}`} className="flex min-h-14 items-center gap-3 border-t border-line px-4 py-2 text-ink">
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-[15px] font-extrabold">
+                {value(m.waistCm!)} {unit}
+                <span className="ml-1.5 text-xs font-semibold text-muted">· {f.number(m.waistCm! / profile.heightCm, 2)}</span>
+              </span>
+              <span className="text-xs font-semibold text-muted">
+                {d.toLocaleDateString(locale, { day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" })}
+              </span>
+            </span>
+            {change !== null && (
+              <span
+                className={`inline-flex h-6.5 shrink-0 items-center rounded-full px-2.5 text-xs font-extrabold ${change <= 0 ? "bg-good-soft text-good-text" : "bg-warn-soft text-warn-text"}`}
+              >
+                {delta(change)}
+              </span>
+            )}
+            <FiChevronRight size={16} className="shrink-0 text-muted" aria-hidden />
+          </Link>
+        );
+      })}
+    </details>
   );
 }
 
