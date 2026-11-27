@@ -66,13 +66,16 @@ function LastRun({ attempt }: { attempt: NonNullable<AppleHealthStatus["lastAtte
     const last = path.split(".").pop() ?? path;
     return (HEALTH_METRICS as string[]).includes(last) ? t(`ahMetric.${last}` as MessageKey) : path;
   };
-  const current = attempt.version === HEALTH_SHORTCUT_VERSION;
+  const autoExport = attempt.source === "autoExport";
+  const current = autoExport || attempt.version === HEALTH_SHORTCUT_VERSION;
   return (
     <div className="mt-2 space-y-1 text-sm">
       <p className={current ? "text-good-text" : "text-warn-text"}>
-        {current
-          ? tf("ahVersionCurrent", { n: attempt.version ?? 0 })
-          : tf("ahVersionOld", { n: attempt.version === null ? t("ahVersionNone") : String(attempt.version) })}
+        {autoExport
+          ? t("haeFrom")
+          : current
+            ? tf("ahVersionCurrent", { n: attempt.version ?? 0 })
+            : tf("ahVersionOld", { n: attempt.version === null ? t("ahVersionNone") : String(attempt.version) })}
       </p>
       {attempt.ok ? (
         <p className="text-ink-2">
@@ -250,7 +253,24 @@ export function AppleHealthCard({ user }: { user: UserDto }) {
 
       {status && <HealthParts user={user} />}
 
-      <p className="mt-4 text-sm font-semibold">{t("ahQuickTitle")}</p>
+      <p className="mt-4 text-sm font-semibold">{t("haeTitle")}</p>
+      <p className="mt-1 text-sm text-ink-2">{t("haeIntro")}</p>
+      {steps(["haeStep1", "haeStep2", "haeStep3"])}
+      <div className="mt-2 space-y-2">
+        <p className="text-xs text-muted">{t("ahUrl")}</p>
+        <CopyChip value={url} />
+        <p className="text-xs text-muted">{t("haeHeader")}</p>
+        <CopyChip value="Authorization" />
+        <p className="text-xs text-muted">{t("ahHeaderValue")}</p>
+        {key ? <CopyChip value={`Bearer ${key}`} /> : <p className="text-xs text-muted">{t("haeHeaderValueHint")}</p>}
+      </div>
+      <ol start={4} className="mt-3 list-decimal space-y-2 pl-5 text-sm text-ink-2">
+        {(["haeStep4", "haeStep5", "haeStep6", "haeStep7"] as const).map((k) => (
+          <li key={k}>{t(k)}</li>
+        ))}
+      </ol>
+
+      <p className="mt-5 text-sm font-semibold">{t("ahQuickTitle")}</p>
       {steps(["ahQuick1", "ahQuick2", "ahQuick3", "ahQuickLarge", "ahQuick4"])}
 
       <details className="group mt-4">

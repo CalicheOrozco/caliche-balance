@@ -13,6 +13,7 @@ import {
   shortcutVersionOf,
   withoutParts,
 } from "../shared/health.ts";
+import { fromAutoExport, isAutoExport } from "../shared/healthAutoExport.ts";
 import { DEFAULT_TIME_ZONE } from "./achievementCheck.ts";
 import type { PushSender } from "./push.ts";
 import { hashSecret, newSecret } from "./auth.ts";
@@ -137,16 +138,22 @@ export function appleHealthRoutes({ collections, withUser, push }: Context) {
       if (!user) return;
       // Every run is recorded, failed ones too, so Settings can show which Shortcut ran and why it failed.
       const now = new Date();
-      const version = shortcutVersionOf(req.body);
+      // Health Auto Export posts its own format; it becomes the Shortcut's fields and is read the same way.
+      const autoExport = isAutoExport(req.body) ? fromAutoExport(req.body) : null;
+      const body: unknown = autoExport ? autoExport.fields : req.body;
+      const source = autoExport ? ("autoExport" as const) : ("shortcut" as const);
+      const version = autoExport ? null : shortcutVersionOf(req.body);
       // What arrived, as sent, so a run can be checked value by value; the key travels in a header, not here.
       const received = JSON.stringify(req.body ?? null, null, 1).slice(0, RECEIVED_MAX);
-      const record = (attempt: Omit<HealthAttempt, "at" | "version" | "received">) =>
+      const record = (attempt: Omit<HealthAttempt, "at" | "version" | "received" | "source">) =>
         c.users.updateOne(
           { _id: user._id },
-          { $set: { "appleHealth.lastAttempt": { ...attempt, at: now, version, received }, ...(attempt.ok ? { "appleHealth.lastSyncAt": now } : {}) } },
+          { $set: { "appleHealth.lastAttempt": { ...attempt, at: now, version, source, received }, ...(attempt.ok ? { "appleHealth.lastSyncAt": now } : {}) } },
         );
       // Parts that are off are dropped even when an older copy of the Shortcut still sends them.
-      const { days, problems } = readHealthSend(withoutParts(req.body, user.healthExclude ?? []));
+      const read = readHealthSend(withoutParts(body, user.healthExclude ?? []));
+      const days = read.days;
+      const problems = [...(autoExport?.problems ?? []), ...read.problems];
       if (days.length === 0) {
         await record({ ok: false, saved: [], problems });
         return res.status(400).json({ error: "invalid", fields: problems });

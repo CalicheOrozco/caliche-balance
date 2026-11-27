@@ -133,6 +133,14 @@ describe("Caliche Balance API", () => {
     expect(days[1]).toMatchObject({ distanceKm: 4.2, steps: null });
     expect((await agent.get("/api/me")).body.appleHealth.lastSyncAt).toEqual(expect.any(String));
 
+    // Health Auto Export posts its own format to the same address with the same key.
+    const hae = await shortcut(made.body.key, {
+      data: { metrics: [{ name: "step_count", units: "count", data: [{ qty: 4321, date: "2026-10-03 09:00:00 -0400", source: "Apple Watch" }] }], workouts: [] },
+    });
+    expect(hae.status).toBe(200);
+    expect(hae.body.saved).toMatchObject([{ date: "2026-10-03", steps: 4321 }]);
+    expect((await agent.get("/api/me")).body.appleHealth.lastAttempt).toMatchObject({ ok: true, source: "autoExport", version: null });
+
     // A week of readings is well over the 32 KB other requests may send.
     const week = Array.from({ length: 2000 }, (_, i) => `2026-10-0${1 + (i % 7)}T0${i % 10}:00:00-04:00|${40 + (i % 20)}|ms`).join("\n");
     expect(week.length).toBeGreaterThan(32 * 1024);

@@ -638,11 +638,13 @@ export interface HealthProblem {
   received?: string | number;
 }
 
-/** What the last run of the Shortcut sent and what came of it. */
+/** What the last run of the Shortcut (or Health Auto Export) sent and what came of it. */
 export interface HealthAttempt {
   at: string;
-  /** null for copies of the Shortcut from before versions existed. */
+  /** null for copies of the Shortcut from before versions existed, and for Health Auto Export. */
   version: number | null;
+  /** What sent it; runs saved before Health Auto Export was supported have none (the Shortcut). */
+  source?: "shortcut" | "autoExport";
   ok: boolean;
   /** Days saved and how many values each one got. */
   saved: { date: string; count: number }[];
