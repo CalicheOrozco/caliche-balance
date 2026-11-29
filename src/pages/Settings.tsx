@@ -338,9 +338,9 @@ function Row({
 }
 
 /** "METAS" and the rows under it, in one rounded card. */
-function Group({ title, children }: { title: string; children: ReactNode }) {
+function Group({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
   return (
-    <div className="mt-2.5 flex flex-col gap-2">
+    <div id={id} className="mt-2.5 flex flex-col gap-2">
       <h2 className="mx-1 text-[13px] font-extrabold tracking-[0.06em] text-muted uppercase">{title}</h2>
       <section className="overflow-hidden rounded-[22px] border border-line bg-surface">{children}</section>
     </div>
@@ -508,7 +508,7 @@ function NotificationRows({ user }: { user: UserDto }) {
   ];
 
   return (
-    <Group title={t("notificationsTitle")}>
+    <Group id="set-notifications" title={t("notificationsTitle")}>
       <Row icon={FiSmartphone} tone="gray" label={t("set.thisDevice")} sub={state === "on" ? t("notificationsOn") : (note ?? t("notificationsIntro"))} subTone={state === "on" ? "good" : note ? "warn" : "muted"}>
         {state === "off" && (
           <Button className="min-h-10 shrink-0 rounded-full px-4 text-sm" disabled={busy} onClick={() => run(async () => setState(await enablePush()))}>
@@ -575,7 +575,7 @@ function PreferenceRows({ user }: { user: UserDto }) {
     onSuccess: (saved) => queryClient.setQueryData(["me"], saved),
   });
   return (
-    <Group title={t("set.preferences")}>
+    <Group id="set-preferences" title={t("set.preferences")}>
       <Row icon={FiGlobe} tone="blue" label={t("language")}>
         <MiniChoice
           label={t("language")}
@@ -626,7 +626,7 @@ function Appearance() {
   const [accent, setAccent] = useAccent();
   const best = useBestStreak() ?? 0;
   return (
-    <div className="mt-2.5 flex flex-col gap-2">
+    <div id="set-appearance" className="mt-2.5 flex flex-col gap-2">
       <h2 className="mx-1 text-[13px] font-extrabold tracking-[0.06em] text-muted uppercase">{t("set.appearance")}</h2>
       <section className="flex flex-col gap-4 rounded-[22px] border border-line bg-surface p-4">
         <div role="radiogroup" aria-label={t("set.theme")} className="grid grid-cols-3 gap-2">
@@ -681,7 +681,7 @@ function Appearance() {
 function AccountRows() {
   const { t } = useI18n();
   return (
-    <Group title={t("set.account")}>
+    <Group id="set-account" title={t("set.account")}>
       <Row icon={FiLock} tone="gray" label={t("set.password")} sub={t("set.passwordSub")} to="#contrasena" />
     </Group>
   );

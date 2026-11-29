@@ -211,8 +211,11 @@ function MeasureRow({
   status,
   scale,
   hint,
+  id,
 }: {
   to: string;
+  /** Where the search takes you for this measure. */
+  id?: string;
   label: string;
   value: string;
   unit: string;
@@ -222,7 +225,7 @@ function MeasureRow({
   hint: string;
 }) {
   return (
-    <Link to={to} className="flex flex-col gap-2 border-t border-line px-4 py-3.5 text-ink first:border-t-0">
+    <Link id={id} to={to} className="flex flex-col gap-2 border-t border-line px-4 py-3.5 text-ink first:border-t-0">
       <div className="flex items-center gap-2.5">
         <span className="min-w-0 flex-1 text-[15px] font-bold">{label}</span>
         <span className="text-base font-extrabold whitespace-nowrap">
@@ -402,6 +405,7 @@ export function BodyPage({ profile, measurements }: { profile: ProfileDto; measu
     return (
       <MeasureRow
         key={item.key}
+        id={`measure-${item.key}`}
         to={to}
         label={muscle ? t("skeletalMuscle") : text.label}
         value={muscle ? f.number(fromKilograms(comp.skeletalMuscleKg, unit)) : text.value}
@@ -435,10 +439,10 @@ export function BodyPage({ profile, measurements }: { profile: ProfileDto; measu
       <Card padded={false}>
         {rows}
         {reference.map((r) => (
-          <MeasureRow key={r.key} to={to} label={r.label} value={r.value} unit={r.unit} pill={r.pill} status={null} hint={r.hint} />
+          <MeasureRow key={r.key} id={`measure-${r.key}`} to={to} label={r.label} value={r.value} unit={r.unit} pill={r.pill} status={null} hint={r.hint} />
         ))}
         {!report.waist && (
-          <Link to="/agregar" className="flex min-h-16 items-center gap-3 border-t border-line px-4 py-3 text-ink">
+          <Link id="measure-waist" to="/agregar" className="flex min-h-16 items-center gap-3 border-t border-line px-4 py-3 text-ink">
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="text-[15px] font-bold">{t("reportItem.waist")}</span>
               <span className="text-xs font-semibold text-muted">{t("body.waistWhy")}</span>

@@ -6,15 +6,16 @@ import type { Band, Classification, Status } from "../shared/reference.ts";
 import { fromKilograms } from "../shared/schemas.ts";
 import { useMe } from "./api.ts";
 import { type MessageKey, useI18n } from "./i18n.tsx";
+import { SearchButton } from "./search.tsx";
 
 /*
  * Building blocks of the 2026 redesign. Cards have 24 to 28 px corners, a hairline border and a
  * soft shadow that disappears in dark mode; text is Manrope with tabular figures.
  */
 
-export function Card({ children, className = "", padded = true }: { children: ReactNode; className?: string; padded?: boolean }) {
+export function Card({ children, className = "", padded = true, id }: { children: ReactNode; className?: string; padded?: boolean; id?: string }) {
   return (
-    <section className={`rounded-[28px] border border-line bg-surface shadow-card ${padded ? "p-5" : "overflow-hidden"} ${className}`}>
+    <section id={id} className={`rounded-[28px] border border-line bg-surface shadow-card ${padded ? "p-5" : "overflow-hidden"} ${className}`}>
       {children}
     </section>
   );
@@ -396,7 +397,7 @@ export function IconLink({ to, label, children }: { to: string; label: string; c
   );
 }
 
-/** A tab's title with a line under it and the actions (settings, avatar) on the right. */
+/** A tab's title with a line under it and the actions (search, settings, avatar) on the right. */
 export function PageHeader({ title, subtitle, eyebrow, children }: { title: ReactNode; subtitle?: ReactNode; eyebrow?: ReactNode; children?: ReactNode }) {
   return (
     <header className="flex items-center gap-3 px-1">
@@ -405,6 +406,7 @@ export function PageHeader({ title, subtitle, eyebrow, children }: { title: Reac
         <h1 className="text-[28px] leading-8.5 font-extrabold tracking-[-0.02em]">{title}</h1>
         {subtitle && <p className="text-[13px] font-semibold text-muted">{subtitle}</p>}
       </div>
+      <SearchButton />
       {children}
     </header>
   );

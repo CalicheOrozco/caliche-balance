@@ -4,6 +4,7 @@ import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-route
 import type { UserDto } from "../shared/schemas.ts";
 import { useMe, useMeasurements } from "./api.ts";
 import { useRememberPage } from "./backTo.ts";
+import { useScrollToSearchHit } from "./search.tsx";
 import { Controls } from "./Controls.tsx";
 import { DumbbellIcon, ForkKnifeIcon, ScaleIcon } from "./icons.tsx";
 import { useOnline } from "./offline.ts";
@@ -102,6 +103,7 @@ function Shell({ children }: { children: ReactNode }) {
   const online = useOnline();
   const { pathname } = useLocation();
   useRememberPage();
+  useScrollToSearchHit();
   const pushed = PUSHED.some((p) => pathname.startsWith(p));
   return (
     <div className="mx-auto min-h-dvh max-w-md">

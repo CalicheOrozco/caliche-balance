@@ -464,7 +464,7 @@ export function HealthTodayCard({
       </button>
     );
   const tile = (m: HealthMetric) => (
-    <div key={m} className="rounded-2xl bg-surface-2 p-3">
+    <div key={m} id={`metric-${m}`} className="rounded-2xl bg-surface-2 p-3">
       <dt className="flex items-start justify-between gap-1 text-xs font-bold text-ink-2">
         <span>{t(`ahMetric.${m}` as MessageKey)}</span>
         {infoButton(m)}
@@ -493,7 +493,7 @@ export function HealthTodayCard({
       </h2>
       <p className="text-sm text-muted">{tf("ahFrom", { date: f.date(`${latest.date}T12:00:00`) })}</p>
       {total !== null && (
-        <div className="mt-3 rounded-2xl bg-brand-soft p-3">
+        <div id="metric-totalKcal" className="mt-3 rounded-2xl bg-brand-soft p-3">
           <div className="flex items-start justify-between gap-2">
             <p className="text-sm text-ink-2">{t("ahTotalKcal")}</p>
             {infoButton("totalKcal")}
@@ -799,7 +799,7 @@ export function SleepCard({ connected, date }: { connected: boolean; date?: stri
   );
   if (!night) {
     return (
-      <Card className="flex flex-col gap-2">
+      <Card id="sleep" className="flex flex-col gap-2">
         {heading(date ? nightLabel(date) : undefined)}
         <p className="text-sm font-semibold text-ink-2">{t("sleepNone")}</p>
       </Card>
@@ -810,7 +810,7 @@ export function SleepCard({ connected, date }: { connected: boolean; date?: stri
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
   const hasStages = [night.deepMin, night.coreMin, night.remMin].some((m) => m !== null && m > 0);
   return (
-    <Card className="flex flex-col gap-3.5">
+    <Card id="sleep" className="flex flex-col gap-3.5">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           {heading(nightLabel(day.date))}
