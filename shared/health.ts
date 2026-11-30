@@ -185,6 +185,11 @@ export interface SleepSummary {
    * on nights saved before it existed.
    */
   segments?: SleepSegment[];
+  /**
+   * Each sleep of the day when there was more than one (a short night and a nap), as the Health app
+   * adds them up; missing when there was only one.
+   */
+  sessions?: { start: string; end: string; asleepMin: number }[];
 }
 
 export interface SleepSegment {
@@ -242,21 +247,58 @@ function merge(intervals: Interval[]): Interval[] {
 
 const minutes = (intervals: Interval[]) => merge(intervals).reduce((sum, [s, e]) => sum + (e - s), 0) / 60_000;
 
+type SleepSample = { stage: SleepStage; start: number; end: number };
+
 /**
- * Adds up the night from the Shortcut's sleep samples, one per line as "start|end|value" with ISO
- * dates. An iPhone and an Apple Watch can record the same minutes, so every stage is a union of
- * intervals, never a plain sum. Lines that cannot be read are skipped.
+ * Adds up the day's sleep from the samples, one per line as "start|end|value" with ISO dates. An
+ * iPhone and an Apple Watch can record the same minutes, so every stage is a union of intervals,
+ * never a plain sum. Samples more than 2 hours apart are separate sleeps (a short night and a nap):
+ * each is read on its own (a nap the iPhone recorded has no stages, the night the Watch recorded
+ * does) and then they are added up, as the Health app does. Lines that cannot be read are skipped.
  */
 export function summarizeSleep(text: string): SleepSummary | null {
-  const byStage = new Map<SleepStage, Interval[]>();
+  const samples: SleepSample[] = [];
   for (const line of text.split(/\r?\n/)) {
     const [startText, endText, ...rest] = line.split("|");
     const stage = sleepStage(rest.join("|"));
     const start = Date.parse(startText?.trim() ?? "");
     const end = Date.parse(endText?.trim() ?? "");
     if (!stage || !Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
-    byStage.set(stage, [...(byStage.get(stage) ?? []), [start, end]]);
+    samples.push({ stage, start, end });
   }
+  samples.sort((a, b) => a.start - b.start);
+  const groups: SleepSample[][] = [];
+  let lastEnd = -Infinity;
+  for (const s of samples) {
+    if (s.start - lastEnd > SLEEP_GAP_MS) groups.push([]);
+    groups[groups.length - 1]!.push(s);
+    lastEnd = Math.max(lastEnd, s.end);
+  }
+  const sleeps = groups.map(summarizeOneSleep).filter((s): s is SleepSummary => s !== null);
+  if (sleeps.length <= 1) return sleeps[0] ?? null;
+  const sum = (pick: (s: SleepSummary) => number | null) => {
+    const values = sleeps.map(pick).filter((v): v is number => v !== null);
+    return values.length ? values.reduce((a, b) => a + b, 0) : null;
+  };
+  return {
+    asleepMin: sum((s) => s.asleepMin) ?? 0,
+    inBedMin: sum((s) => s.inBedMin),
+    deepMin: sum((s) => s.deepMin),
+    coreMin: sum((s) => s.coreMin),
+    remMin: sum((s) => s.remMin),
+    awakeMin: sum((s) => s.awakeMin),
+    awakenings: sum((s) => s.awakenings) ?? 0,
+    start: sleeps[0]!.start,
+    end: sleeps.at(-1)!.end,
+    segments: sleeps.flatMap((s) => s.segments ?? []),
+    sessions: sleeps.map((s) => ({ start: s.start, end: s.end, asleepMin: s.asleepMin })),
+  };
+}
+
+/** One sleep: its stages, awakenings, and when it started and ended. */
+function summarizeOneSleep(samples: SleepSample[]): SleepSummary | null {
+  const byStage = new Map<SleepStage, Interval[]>();
+  for (const { stage, start, end } of samples) byStage.set(stage, [...(byStage.get(stage) ?? []), [start, end]]);
   const get = (s: SleepStage) => byStage.get(s) ?? [];
   // The Watch's stages are the measurement; the iPhone's plain "Asleep" estimate would paper over
   // the awakenings the Watch recorded, so it only counts on nights without stages.
@@ -286,10 +328,10 @@ export function summarizeSleep(text: string): SleepSummary | null {
 const SLEEP_GAP_MS = 2 * 60 * 60 * 1000;
 
 /**
- * Splits the Shortcut's sleep lines into sleeps and keeps one per day: the longest sleep that
- * ended that day (the night, not a nap), as its own lines. The day is the wake-up date in the
- * iPhone's time zone. The oldest day is dropped when there are several, because the search window
- * usually starts in the middle of that night.
+ * Splits the sleep lines into sleeps and files each on the day it ended (the wake-up date in the
+ * iPhone's time zone). Every sleep that ended the same day goes together, as the Health app counts
+ * them: a short night and an afternoon nap make that day's sleep. The oldest day is dropped when
+ * there are several, because the search window usually starts in the middle of that night.
  */
 export function sleepNights(text: string): Map<string, string> {
   const rows = text
@@ -307,17 +349,14 @@ export function sleepNights(text: string): Map<string, string> {
     sleeps[sleeps.length - 1]!.push(r);
     lastEnd = Math.max(lastEnd, r.end);
   }
-  const byDay = new Map<string, { text: string; asleep: number }>();
+  const byDay = new Map<string, string[]>();
   for (const sleep of sleeps) {
-    const last = sleep.reduce((a, b) => (b.end > a.end ? b : a));
-    const text = sleep.map((r) => r.line).join("\n");
-    const asleep = summarizeSleep(text)?.asleepMin ?? 0;
-    const kept = byDay.get(last.day!);
-    if (!kept || asleep > kept.asleep) byDay.set(last.day!, { text, asleep });
+    const day = sleep.reduce((a, b) => (b.end > a.end ? b : a)).day!;
+    byDay.set(day, [...(byDay.get(day) ?? []), ...sleep.map((r) => r.line)]);
   }
   const days = [...byDay.keys()].sort();
   if (days.length > 1) byDay.delete(days[0]!);
-  return new Map([...byDay].map(([day, v]) => [day, v.text]));
+  return new Map([...byDay].map(([day, lines]) => [day, lines.join("\n")]));
 }
 
 // ---- Input --------------------------------------------------------------------------------

@@ -809,6 +809,8 @@ export function SleepCard({ connected, date }: { connected: boolean; date?: stri
   const score = nightScore(all, index);
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
   const hasStages = [night.deepMin, night.coreMin, night.remMin].some((m) => m !== null && m > 0);
+  // A short night and a nap: each with its own times and chart, not one chart with hours of gap.
+  const sessions = night.sessions && night.sessions.length > 1 ? night.sessions : null;
   return (
     <Card id="sleep" className="flex flex-col gap-3.5">
       <div className="flex items-start justify-between gap-3">
@@ -816,7 +818,7 @@ export function SleepCard({ connected, date }: { connected: boolean; date?: stri
           {heading(nightLabel(day.date))}
           <p className="text-[34px] leading-9.5 font-extrabold tracking-[-0.03em]">{hoursText(night.asleepMin)}</p>
           <p className="text-[13px] font-semibold text-muted">
-            {tf("sleepSpan", { start: time(night.start), end: time(night.end) })} ·{" "}
+            {sessions ? tf("sleepSessions", { n: sessions.length }) : tf("sleepSpan", { start: time(night.start), end: time(night.end) })} ·{" "}
             {night.awakenings === 1 ? t("act.awakeningsOne") : tf("act.awakenings", { n: night.awakenings })}
           </p>
         </div>
@@ -826,7 +828,17 @@ export function SleepCard({ connected, date }: { connected: boolean; date?: stri
           </Rings>
         )}
       </div>
-      {night.segments && night.segments.length > 0 ? (
+      {sessions && night.segments ? (
+        sessions.map((s) => (
+          <div key={s.start} className="flex flex-col gap-1">
+            <p className="text-[13px] font-extrabold text-ink-2">{tf("sleepSession", { start: time(s.start), end: time(s.end), duration: hoursText(s.asleepMin) })}</p>
+            {/* With the half hour awake before and after, as the single-sleep chart shows it. */}
+            <SleepChart
+              segments={night.segments!.filter((seg) => Date.parse(seg.end) > Date.parse(s.start) - 30 * 60_000 && Date.parse(seg.start) < Date.parse(s.end) + 30 * 60_000)}
+            />
+          </div>
+        ))
+      ) : night.segments && night.segments.length > 0 ? (
         <SleepChart segments={night.segments} />
       ) : (
         // Saved before stage times were kept: only the totals are there, so there is no timeline to draw.
