@@ -21,6 +21,24 @@ export function hostOf(url: string): string {
 /** A link straight to a video file, which a <video> can play. */
 export const isVideo = (url: string) => /\.(mp4|webm|mov|m4v)(?:[?#]|$)/i.test(url);
 
+/** Hosts whose videos the server passes on (server/videoRoutes.ts). */
+const PASSED_ON = ["musclewiki.com", "www.musclewiki.com", "media.musclewiki.com"];
+
+/**
+ * Where a <video> loads a video link from. MuscleWiki answers Safari's request for a piece of the
+ * file with the whole file, which Safari refuses to play, so its videos come through the app's
+ * server, which answers each piece properly. Other videos load straight from their site.
+ */
+export function playableVideo(url: string): string {
+  try {
+    const u = new URL(url);
+    if (u.protocol === "https:" && PASSED_ON.includes(u.hostname) && /\.mp4$/i.test(u.pathname)) return `/api/video?url=${encodeURIComponent(u.toString())}`;
+  } catch {
+    // Not a valid address: left as it is.
+  }
+  return url;
+}
+
 export function LinkList({ links }: { links: RecipeLink[] }) {
   if (links.length === 0) return null;
   return (
@@ -28,7 +46,7 @@ export function LinkList({ links }: { links: RecipeLink[] }) {
       {links.map((link, i) =>
         isVideo(link.url) ? (
           <figure key={i} className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
-            <video src={link.url} controls muted loop playsInline preload="metadata" className="block aspect-video w-full bg-black object-contain" />
+            <video src={playableVideo(link.url)} controls muted loop playsInline preload="metadata" className="block aspect-video w-full bg-black object-contain" />
             <figcaption className="flex items-center justify-between gap-2 px-4 py-2 text-xs font-semibold text-muted">
               <span className="truncate font-bold text-ink-2">{link.label || hostOf(link.url)}</span>
               <a href={link.url} target="_blank" rel="noopener noreferrer" className="shrink-0" aria-label={link.label || hostOf(link.url)}>
