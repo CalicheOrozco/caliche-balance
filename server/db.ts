@@ -14,7 +14,9 @@ export interface UserDoc {
   recoveryHash: string;
   profile: (Omit<ProfileDto, "displayName"> & { displayName: string | null }) | null;
   /** Which notifications the person wants; missing means on. */
-  notifications?: { newWeighIn: boolean; zepp: boolean; goals?: boolean; streak?: boolean; advice?: boolean };
+  notifications?: { newWeighIn: boolean; zepp: boolean; goals?: boolean; streak?: boolean; advice?: boolean; bodySignals?: boolean };
+  /** The first night of the last body-signals episode notified, so one episode notifies once. */
+  bodyAlertSince?: string;
   /** `days` alone is a streak reward saved before weight and body fat rewards existed. */
   streakReward?: { text: string; kind?: RewardKind; target?: number; start?: number | null; days?: number; setAt: Date; earnedAt: Date | null } | null;
   /** Streak length last announced (record near, tied or beaten), so each is told once. */

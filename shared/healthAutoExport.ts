@@ -31,6 +31,7 @@ export const AUTO_EXPORT_METRICS: Record<string, HealthMetric> = {
   body_mass_index: "bmi",
   environmental_audio_exposure: "environmentalSoundDb",
   headphone_audio_exposure: "headphoneAudioDb",
+  apple_sleeping_wrist_temperature: "wristTempC",
 };
 
 /** Percentages that can come as a fraction (0.97) instead of 97; below 1 % they are never real. */

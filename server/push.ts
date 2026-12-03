@@ -64,7 +64,7 @@ function webPushClient(publicKey: string): PushSender {
   };
 }
 
-export type NotificationKind = "newWeighIn" | "zepp" | "goals" | "streak" | "advice" | "test";
+export type NotificationKind = "newWeighIn" | "zepp" | "goals" | "streak" | "advice" | "bodySignals" | "test";
 
 interface Message {
   title: string;
@@ -88,6 +88,14 @@ function formatWeight(kg: number, unit: Unit, lang: Language, signed = false): s
 
 /** Notification texts live here, next to the only code that sends them. */
 export const messages = {
+  bodySignals: (lang: Language, nights: number): Message => ({
+    title: lang === "es" ? "Tu cuerpo podría estar peleando contra algo" : "Your body may be fighting something",
+    body:
+      lang === "es"
+        ? `Tu pulso en reposo lleva ${nights} noches arriba de lo normal y otra señal también cambió. Descansa, toma agua y, si te sientes mal, anota tus síntomas en Salud.`
+        : `Your resting heart rate has been above normal for ${nights} nights and another signal changed too. Rest, drink water and, if you feel unwell, log your symptoms in Health.`,
+    url: "/actividad",
+  }),
   advice: (lang: Language, title: string): Message => ({
     title: lang === "es" ? "Un consejo de Claude" : "Advice from Claude",
     body: title,

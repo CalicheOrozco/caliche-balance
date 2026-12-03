@@ -267,6 +267,16 @@ npx tsx scripts/build-health-shortcut.ts https://caliche-balance.vercel.app
 
 El formato de sus acciones viene de Atajos reales, incluidas búsquedas creadas en un iPhone con iOS 26 y compartidas: de ahí salen el código de "is in the last" (1001; 1002 es "is today") y los nombres que guarda el archivo, que no siempre son los del menú ("Active Calories" para Active Energy, "Exercise Time" para Exercise Minutes). Ajustes también trae la guía para armarlo a mano por si el archivo no funciona en alguna versión de iOS.
 
+## Señales del cuerpo
+
+Una alerta temprana de que el cuerpo podría estar peleando contra algo (`shared/bodySignals.ts`), con lo que encontraron los estudios con relojes (Stanford: pulso en reposo, Mishra 2020 y Alavi 2022; Mount Sinai con Apple Watch: HRV, Hirten 2021; TemPredict: temperatura de la piel, Mason 2022). Cada métrica (pulso en reposo, HRV, respiración y temperatura de muñeca al dormir) se compara contra **tu propia** mediana de los 28 días anteriores, con una dispersión robusta (MAD × 1.4826, con un mínimo de 2 lpm, 4 ms, 0.4 rpm y 0.15 °C para que noches muy parejas no conviertan el ruido en alarma).
+
+- **Alerta:** el pulso en reposo 2 dispersiones arriba **dos noches seguidas** y además la HRV 1.5 abajo, la respiración 1.5 arriba o la temperatura 2 arriba. La línea base es la de antes de la primera noche alta, para que la racha no la mueva.
+- **Para vigilar:** una noche alta con otra señal, dos noches altas sin otra señal, o dos señales sin el pulso.
+- Se ve en Inicio y en Actividad mientras dura (solo noches de los últimos 2 días), con cada señal contra tu normal; avisa con una notificación **una vez por episodio** (`users.bodyAlertSince`), que se apaga en Ajustes > Notificaciones > Señales del cuerpo. Claude la lee con `get_body_signals`.
+- No es un diagnóstico: el alcohol, dormir poco, cenar tarde, un entrenamiento fuerte o el estrés provocan lo mismo. Anotar los síntomas en Salud cuando te sientes mal es lo que permite ver si acierta.
+- La temperatura de muñeca (`wristTempC`) llega con Health Auto Export (`apple_sleeping_wrist_temperature`); el nombre para el Atajo (`Sleeping Wrist Temperature`) no está comprobado en un iPhone.
+
 ## Notificaciones
 
 - En **Ajustes > Notificaciones** se activan en cada dispositivo. En iPhone hace falta tener la app instalada en la pantalla de inicio (iOS 16.4+) y aceptar el permiso.

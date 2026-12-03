@@ -29,6 +29,7 @@ import { FlameIcon, BulbIcon } from "../icons.tsx";
 import { type MessageKey, useI18n } from "../i18n.tsx";
 import { ScrubLabel, useScrub } from "../charts.tsx";
 import { ReportCard } from "../reports.tsx";
+import { BodySignalsCard } from "../appleHealth.tsx";
 import { AdviceCard } from "./Advice.tsx";
 import {
   Avatar,
@@ -1227,6 +1228,9 @@ export function HomePage({
   return (
     <div className="flex flex-col gap-3.5">
       {header}
+
+      {/* The early warning from the Watch's nights shows only while it lasts. */}
+      <BodySignalsCard connected={appleHealthConnected} strongOnly />
 
       {/* Health notes about the reading always stay on top: they can change how to read the rest. */}
       {result.notes.map((note) => (

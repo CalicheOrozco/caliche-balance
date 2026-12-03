@@ -17,6 +17,7 @@ import { type MeasurementDto, type ProfileDto, waistToCm } from "../../shared/sc
 import { periodReport, trendNow, weightTrend } from "../../shared/trend.ts";
 import { labsCopy } from "../../src/copy/labs.ts";
 import { achievementsFor, DEFAULT_TIME_ZONE } from "../achievementCheck.ts";
+import { bodyAlertFor } from "../bodySignals.ts";
 import { toHealthDayDto } from "../appleHealthRoutes.ts";
 import type { Collections, LabStudyDoc, UserDoc } from "../db.ts";
 import { toMeasurementDto } from "../http.ts";
@@ -526,6 +527,18 @@ export function registerTools(server: McpServer, auth: AuthInfo | undefined, col
         return day.sleep ? { ...day, sleep: { ...day.sleep, segments: undefined } } : day;
       });
     },
+  );
+
+  tool(
+    "get_body_signals",
+    {
+      title: "Early illness signals",
+      description:
+        "Whether the latest nights look like the body fighting something, as the app shows it: resting heart rate, HRV, breathing rate and sleeping wrist temperature against the person's own median of the 28 days before (robust spread). level 'alert' is resting heart rate 2+ spreads high two nights in a row plus HRV, breathing or temperature off too; 'watch' is a weaker version; null is nothing unusual. Alcohol, a short night, a late dinner, a hard workout or stress cause the same, so it is not a diagnosis; ask about those and about symptoms before reading it as illness.",
+      inputSchema: {},
+      annotations: READ,
+    },
+    async (_args, ctx) => ({ today: todayOf(ctx), alert: await bodyAlertFor(ctx.c, ctx.user, todayOf(ctx)) }),
   );
 
   tool(

@@ -504,6 +504,7 @@ function NotificationRows({ user }: { user: UserDto }) {
     { key: "streak", label: t("set.notifyStreak"), sub: t("notifyStreak"), icon: FlameIcon, tone: "warn" },
     { key: "goals", label: t("goalsTitle"), sub: t("notifyGoals"), icon: FiTarget, tone: "brand" },
     { key: "advice", label: t("set.notifyAdvice"), sub: t("notifyAdvice"), icon: FiMessageCircle, tone: "brand" },
+    { key: "bodySignals", label: t("set.notifyBodySignals"), sub: t("notifyBodySignals"), icon: FiHeart, tone: "warn" },
     { key: "zepp", label: t("set.notifyZepp"), sub: t("notifyZepp"), icon: FiKey, tone: "gray" },
   ];
 

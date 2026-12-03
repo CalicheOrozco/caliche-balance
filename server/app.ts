@@ -74,6 +74,7 @@ function toUserDto(user: UserDoc): UserDto {
       goals: user.notifications?.goals ?? true,
       streak: user.notifications?.streak ?? true,
       advice: user.notifications?.advice ?? true,
+      bodySignals: user.notifications?.bodySignals ?? true,
     },
     appleHealth: user.appleHealth
       ? toAppleHealthStatus(user.appleHealth)

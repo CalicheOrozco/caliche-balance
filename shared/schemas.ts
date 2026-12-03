@@ -146,6 +146,8 @@ export interface NotificationPrefs {
   streak: boolean;
   /** New advice from Claude. */
   advice: boolean;
+  /** The Watch's nights look like the body fighting something. */
+  bodySignals: boolean;
 }
 
 /**
@@ -224,6 +226,7 @@ export const notificationPrefsSchema = z.object({
   goals: z.boolean().default(true),
   streak: z.boolean().default(true),
   advice: z.boolean().default(true),
+  bodySignals: z.boolean().default(true),
 });
 
 const weightInput = z.object({ value: numeric(z.number().min(30).max(660)), unit: unitSchema });

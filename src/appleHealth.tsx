@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { FiAlertCircle, FiCheck, FiChevronDown, FiChevronRight, FiCopy, FiDownload, FiHeart, FiInfo, FiMoon } from "react-icons/fi";
 import { Link } from "react-router";
+import { bodyAlert } from "../shared/bodySignals.ts";
 import { healthTargets, type PersonFacts } from "../shared/healthReference.ts";
 import { type SleepPart, type SleepScore, sleepScoreOf } from "../shared/sleepScore.ts";
 import {
@@ -268,7 +269,7 @@ export function AppleHealthCard({ user }: { user: UserDto }) {
         {key ? <CopyChip value={`Bearer ${key}`} /> : <p className="text-xs text-muted">{t("haeHeaderValueHint")}</p>}
       </div>
       <ol start={4} className="mt-3 list-decimal space-y-2 pl-5 text-sm text-ink-2">
-        {(["haeStep4", "haeStep5", "haeStep6", "haeStep7"] as const).map((k) => (
+        {(["haeStep4", "haeStep5", "haeStep6", "haeStep7", "haeStep8"] as const).map((k) => (
           <li key={k}>{t(k)}</li>
         ))}
       </ol>
@@ -357,6 +358,8 @@ function useMetricFormat() {
       case "environmentalSoundDb":
       case "headphoneAudioDb":
         return `${f.number(v, 0)} dB`;
+      case "wristTempC":
+        return `${f.number(v, 2)} °C`;
       default:
         return f.number(v, 0);
     }
@@ -884,5 +887,37 @@ export function ActivityGlanceCard({ connected }: { connected: boolean }) {
         {t("ahGlanceMore")} <FiChevronRight size={18} strokeWidth={2.4} className="text-muted" aria-hidden />
       </Link>
     </Card>
+  );
+}
+
+/**
+ * The early warning from shared/bodySignals.ts: shown only while the latest nights look like the
+ * body fighting something, with each signal against the person's own normal.
+ */
+export function BodySignalsCard({ connected, strongOnly = false }: { connected: boolean; strongOnly?: boolean }) {
+  const { t, tf, locale } = useI18n();
+  const format = useMetricFormat();
+  const days = useHealthDays(connected).data ?? [];
+  const today = new Date();
+  const alert = bodyAlert(days, `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`);
+  if (!alert || (strongOnly && alert.level !== "alert")) return null;
+  const strong = alert.level === "alert";
+  const night = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(locale, { weekday: "short", day: "numeric" });
+  return (
+    <div role="status" className={`rounded-3xl p-4 ${strong ? "bg-bad-soft text-bad-text" : "bg-warn-soft text-warn-text"}`}>
+      <p className="flex items-center gap-2 text-[15px] font-extrabold">
+        <FiAlertCircle aria-hidden /> {strong ? t("signals.title") : t("signals.watchTitle")}
+      </p>
+      <p className="mt-1.5 text-sm font-semibold">{strong ? tf("signals.alert", { n: alert.nights }) : t("signals.watch")}</p>
+      <ul className="mt-2 space-y-0.5 text-[13px] font-semibold">
+        {alert.signals.map((s) => (
+          <li key={`${s.date}-${s.metric}`}>
+            {night(s.date)} · {tf("signals.line", { metric: t(`ahMetric.${s.metric}` as MessageKey), value: format(s.metric, s.value), baseline: format(s.metric, s.baseline) })}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-[13px] font-semibold opacity-90">{t("signals.todo")}</p>
+      <p className="mt-1 text-xs font-semibold opacity-80">{t("signals.also")}</p>
+    </div>
   );
 }

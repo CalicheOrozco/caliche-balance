@@ -66,6 +66,10 @@ export const HEALTH_METRIC_SPECS = {
   bloodOxygenPct: { type: "Oxygen Saturation", unit: "%", kind: "mean", min: 50, max: 100, group: "heart" },
   bodyFatPct: { type: "Body Fat Percentage", unit: "%", kind: "mean", min: 2, max: 75, group: "body" },
   bmi: { type: "Body Mass Index", unit: "count", kind: "mean", min: 10, max: 80, group: "body" },
+  // The Watch's nightly wrist temperature (Series 8 and later), absolute; what matters is the
+  // change against the person's own nights. The Shortcuts name is not confirmed on an iPhone yet:
+  // it comes from Health Auto Export (apple_sleeping_wrist_temperature).
+  wristTempC: { type: "Sleeping Wrist Temperature", unit: "degC", kind: "mean", min: 30, max: 42, group: "heart" },
   environmentalSoundDb: { type: "Environmental Audio Exposure", unit: "dBASPL", kind: "mean", groupByDay: false, days: 2, min: 0, max: 140, group: "body" },
   headphoneAudioDb: { type: "Headphone Audio Exposure", unit: "dBASPL", kind: "mean", groupByDay: false, days: 2, min: 0, max: 140, group: "body" },
 } as const satisfies Record<string, HealthMetricSpec>;
@@ -118,7 +122,7 @@ export function parseHealthNumber(value: unknown, range: { min: number; max: num
 
 export const KM_PER_MI = 1.609344;
 
-export type HealthUnit = "count" | "km" | "min" | "kcal" | "count/min" | "ms" | "%" | "km/h" | "cm" | "m/s" | "dBASPL";
+export type HealthUnit = "count" | "km" | "min" | "kcal" | "count/min" | "ms" | "%" | "km/h" | "cm" | "m/s" | "dBASPL" | "degC";
 
 /**
  * How to bring each unit Health may report into the metric's own unit. Shortcuts gives values in the
@@ -137,6 +141,7 @@ const UNIT_CONVERSIONS: Record<HealthUnit, Record<string, (n: number) => number>
   cm: { cm: (n) => n, m: (n) => n * 100, in: (n) => n * 2.54 },
   "m/s": { "m/s": (n) => n, "km/hr": (n) => n / 3.6, "km/h": (n) => n / 3.6, "ft/s": (n) => n * 0.3048 },
   dBASPL: { dbaspl: (n) => n, db: (n) => n },
+  degC: { degc: (n) => n, "°c": (n) => n, c: (n) => n, degf: (n) => ((n - 32) * 5) / 9, "°f": (n) => ((n - 32) * 5) / 9, f: (n) => ((n - 32) * 5) / 9 },
 };
 
 /**

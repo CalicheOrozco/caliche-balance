@@ -7,7 +7,7 @@ import { healthTargets, type PersonFacts } from "../../shared/healthReference.ts
 import { ageAt } from "../../shared/reference.ts";
 import { fromKilograms, type MeasurementDto, type UserDto } from "../../shared/schemas.ts";
 import { api, useMeasurements } from "../api.ts";
-import { AppleHealthCard, HealthTodayCard, lastActiveIndex, nightScore, SleepCard, useHealthDays } from "../appleHealth.tsx";
+import { AppleHealthCard, BodySignalsCard, HealthTodayCard, lastActiveIndex, nightScore, SleepCard, useHealthDays } from "../appleHealth.tsx";
 import { type Row, type Series, Spark, TrendChart } from "../charts.tsx";
 import { type MessageKey, useI18n } from "../i18n.tsx";
 import { DatePicker } from "../DatePicker.tsx";
@@ -389,6 +389,7 @@ export function ActivityPage({ user }: { user: UserDto }) {
   return (
     <div className="flex flex-col gap-3.5">
       {header}
+      {!date && <BodySignalsCard connected={connected} />}
       {date && (
         <div className="flex items-center gap-2 rounded-[18px] bg-surface-2 p-1">
           <button

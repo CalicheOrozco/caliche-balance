@@ -15,6 +15,7 @@ import {
 } from "../shared/health.ts";
 import { autoExportWorkouts, fromAutoExport, isAutoExport } from "../shared/healthAutoExport.ts";
 import { importHealthWorkouts, toWorkoutDto } from "./gym.ts";
+import { checkBodySignals } from "./bodySignals.ts";
 import { DEFAULT_TIME_ZONE } from "./achievementCheck.ts";
 import type { PushSender } from "./push.ts";
 import { hashSecret, newSecret } from "./auth.ts";
@@ -170,6 +171,7 @@ export function appleHealthRoutes({ collections, withUser, push }: Context) {
       const today = new Date(localDay(Date.now(), user.timeZone ?? DEFAULT_TIME_ZONE) * 86_400_000).toISOString().slice(0, 10);
       // Values without a date go to today.
       const { docs, counts } = await saveHealthDays(c, push, user._id, days.map((d) => ({ ...d, date: d.date ?? today })));
+      await checkBodySignals(c, push, user, today);
       const saved: HealthDayDto[] = docs.map(toHealthDayDto);
       await record({ ok: true, saved: counts, problems, ...(sessions.length ? { workouts: sessions.length } : {}) });
       res.json({ ok: true, saved, problems, workouts: sessions });
