@@ -389,7 +389,8 @@ export function ActivityPage({ user }: { user: UserDto }) {
   return (
     <div className="flex flex-col gap-3.5">
       {header}
-      {!date && <BodySignalsCard connected={connected} />}
+      {/* About the latest nights, whatever day is picked below. */}
+      <BodySignalsCard connected={connected} />
       {date && (
         <div className="flex items-center gap-2 rounded-[18px] bg-surface-2 p-1">
           <button
