@@ -811,7 +811,7 @@ export function ExerciseBankPage() {
             className={`${input} h-12.5 px-4`}
           />
           {muscles.length > 1 && (
-            <div role="group" aria-label={t("gym.form.muscles")} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+            <div role="group" aria-label={t("gym.form.muscles")} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-none">
               {(["all", ...muscles] as const).map((m) => (
                 <button
                   key={m}

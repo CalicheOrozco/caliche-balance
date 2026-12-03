@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { FiAlertCircle, FiCheck, FiChevronDown, FiChevronRight, FiCopy, FiDownload, FiHeart, FiInfo, FiMoon } from "react-icons/fi";
 import { Link } from "react-router";
-import { bodyAlert } from "../shared/bodySignals.ts";
+import { bodyAlert, MIN_BASELINE, signalsReadiness } from "../shared/bodySignals.ts";
 import { healthTargets, type PersonFacts } from "../shared/healthReference.ts";
 import { type SleepPart, type SleepScore, sleepScoreOf } from "../shared/sleepScore.ts";
 import {
@@ -910,9 +910,24 @@ export function BodySignalsCard({ connected, strongOnly = false }: { connected: 
   const { t, tf, locale } = useI18n();
   const format = useMetricFormat();
   const days = useHealthDays(connected).data ?? [];
-  const today = new Date();
-  const alert = bodyAlert(days, `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`);
-  if (!alert || (strongOnly && alert.level !== "alert")) return null;
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const alert = bodyAlert(days, today);
+  if (strongOnly && alert?.level !== "alert") return null;
+  if (!alert) {
+    // Nothing off: a quiet line, so it is clear the check exists and whether it can run yet.
+    const { nights, recent } = signalsReadiness(days, today);
+    const state = nights < MIN_BASELINE ? tf("signals.learning", { n: nights, of: MIN_BASELINE }) : recent ? t("signals.normal") : t("signals.stale");
+    return (
+      <Card className="flex flex-col gap-1">
+        <p className="flex items-center gap-2 text-[15px] font-extrabold">
+          <FiHeart className={nights >= MIN_BASELINE && recent ? "text-good-text" : "text-muted"} aria-hidden /> {t("signals.name")}
+        </p>
+        <p className="text-sm font-semibold text-ink-2">{state}</p>
+        <p className="text-xs font-semibold text-muted">{t("signals.how")}</p>
+      </Card>
+    );
+  }
   const strong = alert.level === "alert";
   const night = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(locale, { weekday: "short", day: "numeric" });
   return (

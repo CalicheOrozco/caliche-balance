@@ -20,7 +20,7 @@ export type SignalMetric = (typeof SIGNAL_METRICS)[number];
 /** Days of baseline before the nights being checked. */
 export const BASELINE_DAYS = 28;
 /** Fewer days than this with a value is no baseline yet. */
-const MIN_BASELINE = 14;
+export const MIN_BASELINE = 14;
 /**
  * The smallest spread allowed, so a very steady baseline does not turn noise into an alarm: 2 bpm,
  * 4 ms, 0.4 breaths a minute, 0.15 °C.
@@ -77,6 +77,19 @@ export function baselineOf(days: HealthDayDto[], metric: SignalMetric, date: str
   const m = median(values);
   const mad = median(values.map((v) => Math.abs(v - m))) * 1.4826;
   return { median: m, spread: Math.max(mad, MIN_SPREAD[metric]), count: values.length };
+}
+
+/**
+ * Whether the check can run: nights with a resting heart rate in the 28 days before today (it
+ * needs MIN_BASELINE), and whether the latest one is recent enough (two days) to be checked.
+ */
+export function signalsReadiness(days: HealthDayDto[], today: string): { nights: number; recent: boolean } {
+  const end = dayNumber(today);
+  const withPulse = days.filter((d) => typeof d.restingHr === "number").map((d) => dayNumber(d.date));
+  return {
+    nights: withPulse.filter((n) => n < end && n >= end - BASELINE_DAYS).length,
+    recent: withPulse.some((n) => n <= end && end - n <= 2),
+  };
 }
 
 /** The signals that are off on one night, against the normal before the run of nights being checked. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baselineOf, bodyAlert } from "../shared/bodySignals.ts";
+import { baselineOf, bodyAlert, signalsReadiness } from "../shared/bodySignals.ts";
 import { HEALTH_METRICS, type HealthDayDto } from "../shared/health.ts";
 
 const empty = Object.fromEntries(HEALTH_METRICS.map((m) => [m, null]));
@@ -46,5 +46,14 @@ describe("body signals", () => {
     expect(bodyAlert(sick, iso(36))).toBeNull();
     // Ordinary nights.
     expect(bodyAlert(normal, iso(27))).toBeNull();
+  });
+});
+
+describe("body signals readiness", () => {
+  it("counts the nights of baseline and whether the latest is recent", () => {
+    const nights = Array.from({ length: 10 }, (_, i) => day(iso(i), { restingHr: 65 }));
+    expect(signalsReadiness(nights, iso(10))).toEqual({ nights: 10, recent: true });
+    expect(signalsReadiness(nights, iso(15))).toEqual({ nights: 10, recent: false });
+    expect(signalsReadiness([day(iso(0), { hrvMs: 40 })], iso(1))).toEqual({ nights: 0, recent: false });
   });
 });
