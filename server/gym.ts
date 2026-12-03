@@ -13,9 +13,11 @@ import {
   type RoutineInput,
   routineInputSchema,
   type WorkoutDto,
+  type WorkoutExercise,
   type WorkoutInput,
   workoutInputSchema,
 } from "../shared/gym.ts";
+import { type HealthWorkout, isGymWorkout } from "../shared/healthAutoExport.ts";
 import type { Collections, ExerciseDoc, RoutineDoc, WorkoutDoc } from "./db.ts";
 import { asyncRoute } from "./http.ts";
 
@@ -61,6 +63,7 @@ export function toWorkoutDto(d: WorkoutDoc): WorkoutDto {
     exercises: d.exercises,
     note: d.note,
     source: d.source,
+    healthName: d.healthName ?? null,
   };
 }
 
@@ -203,7 +206,196 @@ export async function updateWorkout(c: Collections, userId: ObjectId, id: Object
 }
 
 export async function deleteWorkout(c: Collections, userId: ObjectId, id: ObjectId): Promise<boolean> {
-  return (await c.workouts.deleteOne({ _id: id, userId })).deletedCount > 0;
+  const doc = await c.workouts.findOneAndDelete({ _id: id, userId });
+  // A session from Apple Health stays deleted: the next send would bring it back otherwise.
+  if (doc?.healthIds?.length) await c.users.updateOne({ _id: userId }, { $push: { gymDismissedHealth: { $each: doc.healthIds, $slice: -200 } } });
+  return doc !== null;
+}
+
+// ---- Sessions from Apple Health ---------------------------------------------------------------
+
+type Day = RoutineDoc["days"][number];
+type Kinds = Map<string, ExerciseDoc["kind"]>;
+
+/** Cardio within an hour of the weights (the warm-up, the treadmill after) joins their session. */
+const JOIN_MS = 60 * 60 * 1000;
+const DAY_MS = 86_400_000;
+
+/** Minutes since an arbitrary start, for comparing times of one person's day; null without a time. */
+const at = (date: string, time: string | null) => (time ? Date.parse(`${date}T${time}:00Z`) : null);
+
+/** Whether a workout falls within an hour of a session (a session without a time: any time that day). */
+function near(session: Pick<WorkoutDoc, "date" | "time" | "minutes">, w: HealthWorkout): boolean {
+  if (session.date !== w.date) return false;
+  const s = at(session.date, session.time);
+  if (s === null) return true;
+  const e = s + (session.minutes ?? 0) * 60_000;
+  const ws = at(w.date, w.time)!;
+  const we = ws + w.minutes * 60_000;
+  return ws <= e + JOIN_MS && we >= s - JOIN_MS;
+}
+
+/** A day whose exercises are mostly cardio (more than half). */
+const mostlyCardio = (day: Day, kinds: Kinds) => day.items.filter((i) => kinds.get(i.exerciseId) === "cardio").length * 2 > day.items.length;
+
+/** Monday and Sunday of a day's week, YYYY-MM-DD. */
+function weekOf(date: string): [string, string] {
+  const t = Date.parse(`${date}T12:00:00Z`);
+  const monday = t - ((new Date(t).getUTCDay() + 6) % 7) * DAY_MS;
+  return [new Date(monday).toISOString().slice(0, 10), new Date(monday + 6 * DAY_MS).toISOString().slice(0, 10)];
+}
+
+/**
+ * The routine's days not done yet in that week, the most overdue first: by weekday when they have
+ * one, otherwise in the routine's order.
+ */
+async function pendingDays(c: Collections, userId: ObjectId, routine: RoutineDoc, date: string): Promise<Day[]> {
+  const [from, to] = weekOf(date);
+  const done = new Set((await c.workouts.find({ userId, routineId: routine._id, date: { $gte: from, $lte: to } }).toArray()).map((w) => w.dayId));
+  return routine.days
+    .map((day, i) => ({ day, order: day.weekday ?? 8 + i }))
+    .sort((a, b) => a.order - b.order)
+    .map((x) => x.day)
+    .filter((d) => !done.has(d.id));
+}
+
+/** A day's exercises for a session: cardio ones done when the Watch recorded cardio, the rest planned. */
+function exercisesOf(day: Day | null, names: Map<string, string>, kinds: Kinds, cardioDone: boolean): WorkoutExercise[] {
+  return (day?.items ?? []).flatMap((i) => {
+    const name = names.get(i.exerciseId);
+    if (!name) return [];
+    const done = cardioDone && kinds.get(i.exerciseId) === "cardio";
+    return [{ exerciseId: i.exerciseId, name, sets: i.sets, reps: i.reps, weightKg: i.weightKg, minutes: i.minutes, ...(done ? {} : { planned: true }) }];
+  });
+}
+
+/** The cardio exercises of a session marked done: the Watch saw them. */
+const cardioMarked = (exercises: WorkoutExercise[], kinds: Kinds) =>
+  exercises.map(({ planned, ...e }) => (planned && !(e.exerciseId && kinds.get(e.exerciseId) === "cardio") ? { ...e, planned } : e));
+
+const joinNames = (a: string | undefined, b: string) => (a && a !== b ? `${a} + ${b}` : b);
+
+/**
+ * Sessions from the workouts Apple Health recorded, so the gym counts without pressing "Lo hice".
+ *
+ * - Weights (strength, functional, HIIT, core): the routine's most overdue day of that week (one
+ *   that is not mostly cardio first), with its exercises as planned and the Watch's minutes and
+ *   calories; with every day of the week done, an extra session. A session already logged that day
+ *   by hand or by Claude takes the Watch's numbers where it had none, instead of a second session.
+ * - Cardio of any kind: within an hour of a session it joins it (its minutes and calories add up,
+ *   and the day's cardio exercises count as done); alone, it is the overdue day that is mostly
+ *   cardio; otherwise an extra session with the Watch's name.
+ *
+ * Every workout counts once (healthIds), and one whose session was deleted does not come back.
+ * Returns the sessions made or changed.
+ */
+export async function importHealthWorkouts(c: Collections, userId: ObjectId, workouts: HealthWorkout[]): Promise<WorkoutDoc[]> {
+  if (workouts.length === 0) return [];
+  const user = await c.users.findOne({ _id: userId }, { projection: { gymDismissedHealth: 1 } });
+  const dismissed = new Set(user?.gymDismissedHealth ?? []);
+  const routine = await c.routines.findOne({ userId, active: true });
+  const exercises = await c.exercises.find({ userId }).toArray();
+  const names = new Map(exercises.map((e) => [e._id.toHexString(), e.name]));
+  const kinds: Kinds = new Map(exercises.map((e) => [e._id.toHexString(), e.kind]));
+  const changed = new Map<string, WorkoutDoc>();
+
+  for (const w of [...workouts].sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))) {
+    if (dismissed.has(w.id) || (await c.workouts.findOne({ userId, healthIds: w.id }))) continue;
+    const weights = isGymWorkout(w.name);
+    const sameDay = await c.workouts.find({ userId, date: w.date }).toArray();
+    const fromWatch = (s: WorkoutDoc) => (s.healthIds?.length ?? 0) > 0;
+
+    // Joins an existing session: weights fill what a logged session lacks; cardio adds up.
+    const join = async (target: WorkoutDoc, fill: boolean) => {
+      const set: Partial<WorkoutDoc> = {
+        healthIds: [...(target.healthIds ?? []), w.id],
+        healthName: joinNames(target.healthName, w.name),
+        minutes: fill ? (target.minutes ?? w.minutes) : (target.minutes ?? 0) + w.minutes,
+        kcal: fill ? (target.kcal ?? w.kcal) : target.kcal === null && w.kcal === null ? null : (target.kcal ?? 0) + (w.kcal ?? 0),
+        time: target.time ?? w.time,
+        ...(weights ? {} : { exercises: cardioMarked(target.exercises, kinds) }),
+      };
+      const done = await c.workouts.findOneAndUpdate({ _id: target._id }, { $set: set }, { returnDocument: "after" });
+      if (done) changed.set(done._id.toHexString(), done);
+    };
+
+    if (weights) {
+      const logged = sameDay.find((s) => !fromWatch(s));
+      if (logged) {
+        await join(logged, true);
+        continue;
+      }
+      // Cardio the Watch saved on its own within the hour (the warm-up, sent before the weights
+      // ended) moves into this session, and frees the cardio day it may have taken.
+      const loose = sameDay.filter((s) => s.source === "health" && near(s, w) && !isGymWorkout(s.healthName ?? ""));
+      for (const s of loose) {
+        await c.workouts.deleteOne({ _id: s._id });
+        changed.delete(s._id.toHexString());
+      }
+      const pending = routine ? await pendingDays(c, userId, routine, w.date) : [];
+      const day = pending.find((d) => !mostlyCardio(d, kinds)) ?? pending[0] ?? null;
+      let doc: WorkoutDoc = {
+        _id: new ObjectId(),
+        userId,
+        date: w.date,
+        time: w.time,
+        name: day?.name ?? w.name,
+        routineId: day && routine ? routine._id : null,
+        dayId: day?.id ?? null,
+        minutes: w.minutes,
+        kcal: w.kcal,
+        exercises: exercisesOf(day, names, kinds, false),
+        note: null,
+        source: "health",
+        healthIds: [w.id],
+        healthName: w.name,
+        createdAt: new Date(),
+      };
+      for (const s of loose) {
+        doc = {
+          ...doc,
+          time: s.time && s.time < doc.time! ? s.time : doc.time,
+          minutes: (doc.minutes ?? 0) + (s.minutes ?? 0),
+          kcal: doc.kcal === null && s.kcal === null ? null : (doc.kcal ?? 0) + (s.kcal ?? 0),
+          healthIds: [...doc.healthIds!, ...(s.healthIds ?? [])],
+          healthName: joinNames(doc.healthName, s.healthName ?? ""),
+          exercises: cardioMarked(doc.exercises, kinds),
+        };
+      }
+      await c.workouts.insertOne(doc);
+      changed.set(doc._id.toHexString(), doc);
+      continue;
+    }
+
+    // Cardio: next to a session, it joins it.
+    const session = sameDay.find((s) => (s.dayId !== null || !fromWatch(s) || isGymWorkout(s.healthName ?? "")) && near(s, w));
+    if (session) {
+      await join(session, false);
+      continue;
+    }
+    const pending = routine ? await pendingDays(c, userId, routine, w.date) : [];
+    const day = pending.find((d) => mostlyCardio(d, kinds)) ?? null;
+    const doc: WorkoutDoc = {
+      _id: new ObjectId(),
+      userId,
+      date: w.date,
+      time: w.time,
+      name: day?.name ?? w.name,
+      routineId: day && routine ? routine._id : null,
+      dayId: day?.id ?? null,
+      minutes: w.minutes,
+      kcal: w.kcal,
+      exercises: exercisesOf(day, names, kinds, true),
+      note: null,
+      source: "health",
+      healthIds: [w.id],
+      healthName: w.name,
+      createdAt: new Date(),
+    };
+    await c.workouts.insertOne(doc);
+    changed.set(doc._id.toHexString(), doc);
+  }
+  return [...changed.values()];
 }
 
 /** Sessions between two days, inclusive, newest first. */

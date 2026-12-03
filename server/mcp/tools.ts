@@ -1321,7 +1321,8 @@ export function registerTools(server: McpServer, auth: AuthInfo | undefined, col
     "list_workouts",
     {
       title: "Gym sessions",
-      description: "The gym sessions logged, newest first, with what was done of each exercise, to see progress (more weight or reps) before suggesting the next step.",
+      description:
+        "The gym sessions logged, newest first, with what was done of each exercise, to see progress (more weight or reps) before suggesting the next step. Sessions with source \"health\" came from the Apple Watch on their own: their exercises marked planned: true were copied from the routine (what was due), not confirmed as done, so do not read their weights or reps as progress.",
       inputSchema: {
         days: z.number().int().min(1).max(365).optional().describe("How many days back from the last day, default 30"),
         to: isoDate.optional().describe("Last day; default today"),

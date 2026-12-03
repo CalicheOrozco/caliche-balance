@@ -77,7 +77,9 @@ function LastRun({ attempt }: { attempt: NonNullable<AppleHealthStatus["lastAtte
             ? tf("ahVersionCurrent", { n: attempt.version ?? 0 })
             : tf("ahVersionOld", { n: attempt.version === null ? t("ahVersionNone") : String(attempt.version) })}
       </p>
-      {attempt.ok ? (
+      {attempt.ok && attempt.saved.length === 0 ? (
+        <p className="text-ink-2">{tf("ahLastSync", { when: f.dateTime(attempt.at) })}</p>
+      ) : attempt.ok ? (
         <p className="text-ink-2">
           {tf("ahLastOk", {
             when: f.dateTime(attempt.at),
@@ -87,6 +89,7 @@ function LastRun({ attempt }: { attempt: NonNullable<AppleHealthStatus["lastAtte
       ) : (
         <p className="text-bad-text">{tf("ahLastFailed", { when: f.dateTime(attempt.at) })}</p>
       )}
+      {attempt.workouts ? <p className="text-ink-2">{tf("haeWorkouts", { n: attempt.workouts })}</p> : null}
       {attempt.problems.length > 0 && (
         <div className={attempt.ok ? "text-warn-text" : "text-bad-text"}>
           {attempt.ok && <p>{t("ahLeftOut")}</p>}

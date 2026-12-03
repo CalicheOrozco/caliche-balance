@@ -41,6 +41,8 @@ export interface UserDoc {
   dietPrefs?: DietPrefs;
   /** Goals, likes and limits for the gym, read by Claude before making a routine. */
   gymPrefs?: GymPrefs;
+  /** Apple Health workouts whose session the person deleted, so the next send does not bring it back. */
+  gymDismissedHealth?: string[];
   createdAt: Date;
 }
 
@@ -251,7 +253,11 @@ export interface WorkoutDoc {
   kcal: number | null;
   exercises: WorkoutExercise[];
   note: string | null;
-  source: "manual" | "claude";
+  source: "manual" | "claude" | "health";
+  /** The Apple Health workouts this session came from or took in, so a resend does not repeat them. */
+  healthIds?: string[];
+  /** Their types as Health names them: "Traditional Strength Training + Indoor Walk". */
+  healthName?: string;
   createdAt: Date;
 }
 
@@ -392,6 +398,7 @@ export async function ensureIndexes(c: Collections): Promise<void> {
     c.exercises.createIndex({ userId: 1, name: 1 }),
     c.routines.createIndex({ userId: 1, createdAt: -1 }),
     c.workouts.createIndex({ userId: 1, date: -1 }),
+    c.workouts.createIndex({ userId: 1, healthIds: 1 }, { sparse: true }),
     c.advice.createIndex({ userId: 1, createdAt: -1 }),
     // The MCP connector's sign-in: everything expires on its own.
     c.oauthClients.createIndex({ client_id: 1 }, { unique: true }),

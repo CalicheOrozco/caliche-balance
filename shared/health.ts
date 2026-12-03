@@ -650,6 +650,8 @@ export interface HealthAttempt {
   saved: { date: string; count: number }[];
   /** Values left out (or, when nothing was saved, why). */
   problems: HealthProblem[];
+  /** Gym sessions made from Apple Health workouts (Health Auto Export). */
+  workouts?: number;
   /** The send as it arrived (JSON, cut at 20,000 characters). */
   received: string;
 }

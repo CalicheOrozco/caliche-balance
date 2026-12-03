@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readHealthSend } from "../shared/health.ts";
-import { autoExportDate, fromAutoExport, isAutoExport } from "../shared/healthAutoExport.ts";
+import { autoExportDate, autoExportWorkouts, fromAutoExport, isAutoExport, isGymWorkout } from "../shared/healthAutoExport.ts";
 
 const NOW = Date.parse("2026-11-27T12:00:00-04:00");
 const read = (data: Record<string, unknown>) => {
@@ -86,5 +86,26 @@ describe("Health Auto Export", () => {
       ],
     });
     expect(days).toEqual([expect.objectContaining({ date: "2026-11-26", symptoms: { fatigue: "Moderate" } })]);
+  });
+});
+
+describe("Health Auto Export workouts", () => {
+  it("reads both versions of its workouts, in the person's own day", () => {
+    const body = {
+      data: {
+        workouts: [
+          { id: "a", name: "Functional Strength Training", start: "2026-11-30 23:40:00 -0400", end: "2026-12-01 00:20:00 -0400", duration: 2400, activeEnergyBurned: { qty: 1046, units: "kJ" } },
+          // Version 1: no id or duration, and its energy is "activeEnergy".
+          { name: "Outdoor Walk", start: "2026-12-01 18:00:00 -0400", end: "2026-12-01 18:30:00 -0400", activeEnergy: { qty: 120, units: "kcal" } },
+          { name: "", start: "x" },
+        ],
+      },
+    };
+    expect(isAutoExport(body)).toBe(true);
+    expect(autoExportWorkouts(body)).toEqual([
+      { id: "a", name: "Functional Strength Training", date: "2026-11-30", time: "23:40", minutes: 40, kcal: 250 },
+      { id: "Outdoor Walk|2026-12-01T18:00:00-04:00", name: "Outdoor Walk", date: "2026-12-01", time: "18:00", minutes: 30, kcal: 120 },
+    ]);
+    expect(["Traditional Strength Training", "Functional Strength Training", "High Intensity Interval Training", "Core Training", "Outdoor Walk", "Running"].map(isGymWorkout)).toEqual([true, true, true, true, false, false]);
   });
 });

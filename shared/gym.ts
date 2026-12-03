@@ -160,7 +160,19 @@ export const workoutExerciseSchema = z.object({
   weightKg: z.number().finite().min(0).max(1_000).nullable().optional(),
   minutes: z.number().finite().min(0).max(300).nullable().optional(),
 });
-export type WorkoutExercise = { exerciseId: string | null; name: string; sets: number | null; reps: string | null; weightKg: number | null; minutes: number | null };
+export type WorkoutExercise = {
+  exerciseId: string | null;
+  name: string;
+  sets: number | null;
+  reps: string | null;
+  weightKg: number | null;
+  minutes: number | null;
+  /**
+   * Copied from the routine for a session the Apple Watch recorded: what was due, not what was
+   * done. Editing the session makes it real (the API never stores it from a request).
+   */
+  planned?: boolean;
+};
 
 export const workoutInputSchema = z.object({
   date: z.iso.date(),
@@ -191,7 +203,10 @@ export interface WorkoutDto {
   kcal: number | null;
   exercises: WorkoutExercise[];
   note: string | null;
-  source: "manual" | "claude";
+  /** "health": recorded by the Apple Watch (or an app) and matched to the routine on its own. */
+  source: "manual" | "claude" | "health";
+  /** The Apple Health workout type, when it came from or was matched with one. */
+  healthName: string | null;
 }
 
 /** What Claude reads before making a routine; every field is free text. */

@@ -13,7 +13,8 @@ import {
   shortcutVersionOf,
   withoutParts,
 } from "../shared/health.ts";
-import { fromAutoExport, isAutoExport } from "../shared/healthAutoExport.ts";
+import { autoExportWorkouts, fromAutoExport, isAutoExport } from "../shared/healthAutoExport.ts";
+import { importHealthWorkouts, toWorkoutDto } from "./gym.ts";
 import { DEFAULT_TIME_ZONE } from "./achievementCheck.ts";
 import type { PushSender } from "./push.ts";
 import { hashSecret, newSecret } from "./auth.ts";
@@ -151,9 +152,17 @@ export function appleHealthRoutes({ collections, withUser, push }: Context) {
           { $set: { "appleHealth.lastAttempt": { ...attempt, at: now, version, source, received }, ...(attempt.ok ? { "appleHealth.lastSyncAt": now } : {}) } },
         );
       // Parts that are off are dropped even when an older copy of the Shortcut still sends them.
-      const read = readHealthSend(withoutParts(body, user.healthExclude ?? []));
+      // Workouts from Health Auto Export: the gym ones become sessions of the routine.
+      const sessions = isAutoExport(req.body) ? (await importHealthWorkouts(c, user._id, autoExportWorkouts(req.body))).map(toWorkoutDto) : [];
+      // Its workouts automation sends nothing else.
+      const onlyWorkouts = isAutoExport(req.body) && Array.isArray(req.body.data.workouts) && !req.body.data.metrics && !req.body.data.symptoms;
+      const read = onlyWorkouts ? { days: [], problems: [] } : readHealthSend(withoutParts(body, user.healthExclude ?? []));
       const days = read.days;
       const problems = [...(autoExport?.problems ?? []), ...read.problems];
+      if (onlyWorkouts) {
+        await record({ ok: true, saved: [], problems, workouts: sessions.length });
+        return res.json({ ok: true, saved: [], problems, workouts: sessions });
+      }
       if (days.length === 0) {
         await record({ ok: false, saved: [], problems });
         return res.status(400).json({ error: "invalid", fields: problems });
@@ -162,8 +171,8 @@ export function appleHealthRoutes({ collections, withUser, push }: Context) {
       // Values without a date go to today.
       const { docs, counts } = await saveHealthDays(c, push, user._id, days.map((d) => ({ ...d, date: d.date ?? today })));
       const saved: HealthDayDto[] = docs.map(toHealthDayDto);
-      await record({ ok: true, saved: counts, problems });
-      res.json({ ok: true, saved, problems });
+      await record({ ok: true, saved: counts, problems, ...(sessions.length ? { workouts: sessions.length } : {}) });
+      res.json({ ok: true, saved, problems, workouts: sessions });
     }),
   );
 

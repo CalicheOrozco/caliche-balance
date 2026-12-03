@@ -42,7 +42,7 @@ const list = (v: unknown): Obj[] => (Array.isArray(v) ? v.filter(isObj) : []);
 
 /** A send from Health Auto Export: everything comes inside "data". */
 export function isAutoExport(body: unknown): body is { data: Obj } {
-  return isObj(body) && isObj(body.data) && (Array.isArray(body.data.metrics) || Array.isArray(body.data.symptoms));
+  return isObj(body) && isObj(body.data) && ["metrics", "symptoms", "workouts"].some((k) => Array.isArray((body.data as Obj)[k]));
 }
 
 /** "2026-11-26 14:30:00 -0400" as ISO with its offset, so the date part stays the person's own day. */
@@ -106,4 +106,58 @@ export function fromAutoExport(body: { data: Obj }): { fields: Record<string, st
   }
 
   return { fields: Object.fromEntries([...lines].map(([k, v]) => [k, v.join("\n")])), problems };
+}
+
+// ---- Workouts ---------------------------------------------------------------------------------
+
+/** A workout recorded in Apple Health (by the Watch or an app), as Health Auto Export sends it. */
+export interface HealthWorkout {
+  /** Health's own id, or the name and start when the export has none (its version 1). */
+  id: string;
+  /** As Health names the type: "Traditional Strength Training", "Walking". */
+  name: string;
+  /** The local day it started, YYYY-MM-DD. */
+  date: string;
+  /** The local time it started, HH:MM. */
+  time: string;
+  minutes: number;
+  /** Active calories, when the export has them. */
+  kcal: number | null;
+}
+
+/** Workout types that are a gym session: weights, functional, HIIT, core, circuits. */
+export function isGymWorkout(name: string): boolean {
+  return /strength|fuerza|functional|funcional|high intensity|hiit|intervalos|core|cross ?training|mixed cardio|cardio mixto|kickboxing|boxing/i.test(name);
+}
+
+/** The amount in kcal of a { qty, units } the export gives, or null. */
+function kcalOf(v: unknown): number | null {
+  if (!isObj(v)) return null;
+  const qty = typeof v.qty === "number" ? v.qty : Number(v.qty);
+  if (!Number.isFinite(qty) || qty < 0) return null;
+  return String(v.units ?? "kcal").toLowerCase() === "kj" ? qty / 4.184 : qty;
+}
+
+/** The workouts of a send, both export versions; ones that cannot be read are skipped. */
+export function autoExportWorkouts(body: { data: Obj }): HealthWorkout[] {
+  return list(body.data.workouts).flatMap((w) => {
+    const name = clean(w.name);
+    const start = autoExportDate(w.start);
+    const end = autoExportDate(w.end);
+    const day = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(start);
+    if (!name || !day) return [];
+    const seconds = typeof w.duration === "number" ? w.duration : (Date.parse(end) - Date.parse(start)) / 1000;
+    if (!Number.isFinite(seconds) || seconds <= 0) return [];
+    const kcal = kcalOf(w.activeEnergyBurned) ?? kcalOf(w.activeEnergy);
+    return [
+      {
+        id: typeof w.id === "string" && w.id ? w.id : `${name}|${start}`,
+        name,
+        date: day[1]!,
+        time: day[2]!,
+        minutes: Math.round(seconds / 60),
+        kcal: kcal === null ? null : Math.round(kcal),
+      },
+    ];
+  });
 }

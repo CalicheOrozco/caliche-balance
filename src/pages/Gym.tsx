@@ -106,7 +106,7 @@ export function GymPage() {
   const gym = useGym().data;
   const [view, setView] = useState<View>("day");
   const [editingPrefs, setEditingPrefs] = useState(false);
-  const [logging, setLogging] = useState<{ routine: RoutineDto; day: RoutineDay } | null>(null);
+  const [logging, setLogging] = useState<{ routine: RoutineDto | null; day: RoutineDay | null; session?: WorkoutDto } | null>(null);
   const routineAction = useMutation({
     mutationFn: ({ id, action }: { id: string; action: "activate" | "archive" | "delete" }) =>
       action === "activate" ? api.activateRoutine(id) : action === "archive" ? api.archiveRoutine(id) : api.deleteRoutine(id),
@@ -197,7 +197,13 @@ export function GymPage() {
         </Link>
       </div>
 
-      <Sessions workouts={gym.workouts} />
+      <Sessions
+        workouts={gym.workouts}
+        onEdit={(session) => {
+          const routine = gym.routines.find((r) => r.id === session.routineId) ?? null;
+          setLogging({ routine, day: routine?.days.find((d) => d.id === session.dayId) ?? null, session });
+        }}
+      />
 
       <Link to="/ejercicio/banco" className="flex items-center gap-3 rounded-3xl border border-line bg-surface p-4 shadow-card">
         <span className="flex -space-x-2" aria-hidden>
@@ -243,7 +249,7 @@ export function GymPage() {
       )}
 
       {editingPrefs && <PrefsModal prefs={gym.prefs} onClose={() => setEditingPrefs(false)} />}
-      {logging && <LogModal routine={logging.routine} day={logging.day} byId={byId} bodyKg={gym.bodyKg} onClose={() => setLogging(null)} />}
+      {logging && <LogModal {...logging} byId={byId} bodyKg={gym.bodyKg} onClose={() => setLogging(null)} />}
     </div>
   );
 }
@@ -267,12 +273,22 @@ function ItemRow({ item, exercise, bodyKg, aside }: { item: RoutineItem; exercis
   );
 }
 
+/** Monday of this week, YYYY-MM-DD. */
+function weekStart(now = new Date()): string {
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+  return localIso(monday.getTime());
+}
+
 function DayView({ routine, gym, byId, onLog }: { routine: RoutineDto; gym: GymDto; byId: Map<string, ExerciseDto>; onLog: (day: RoutineDay) => void }) {
-  const { t, tf } = useI18n();
+  const { t, tf, locale } = useI18n();
   const f = useFormat();
   const weekday = useWeekday();
+  const since = weekStart();
   return routine.days.map((day) => {
     const totals = dayTotals(day, byId, gym.bodyKg);
+    // Done this week: logged by hand, by Claude, or recorded by the Apple Watch.
+    const done = gym.workouts.find((w) => w.routineId === routine.id && w.dayId === day.id && w.date >= since);
     return (
       <div key={day.id} className="flex flex-col gap-2">
         <div className="flex items-end justify-between gap-3 px-1">
@@ -285,10 +301,20 @@ function DayView({ routine, gym, byId, onLog }: { routine: RoutineDto; gym: GymD
                 : tf("gym.dayTotals", { n: day.items.length, min: totals.minutes, kcal: f.number(totals.kcal, 0) })}
             </span>
           </span>
-          {day.items.length > 0 && (
-            <button type="button" onClick={() => onLog(day)} className="flex min-h-10 shrink-0 items-center gap-1 rounded-full bg-brand-soft px-3.5 text-sm font-extrabold text-brand-text">
-              <FiCheck size={14} strokeWidth={3} aria-hidden /> {t("gym.did")}
-            </button>
+          {done ? (
+            <span className="flex min-h-10 shrink-0 flex-col items-end justify-center text-right">
+              <span className="flex items-center gap-1 text-sm font-extrabold text-good-text">
+                <FiCheck size={14} strokeWidth={3} aria-hidden />{" "}
+                {tf("gym.doneOn", { day: new Date(`${done.date}T12:00:00`).toLocaleDateString(locale, { weekday: "long" }) })}
+              </span>
+              {done.source === "health" && <span className="text-[11px] font-bold text-muted">{t("gym.byWatch")}</span>}
+            </span>
+          ) : (
+            day.items.length > 0 && (
+              <button type="button" onClick={() => onLog(day)} className="flex min-h-10 shrink-0 items-center gap-1 rounded-full bg-brand-soft px-3.5 text-sm font-extrabold text-brand-text">
+                <FiCheck size={14} strokeWidth={3} aria-hidden /> {t("gym.did")}
+              </button>
+            )
           )}
         </div>
         <Card padded={false}>
@@ -333,7 +359,7 @@ function GroupedView({ routine, gym, byId, by }: { routine: RoutineDto; gym: Gym
     ));
 }
 
-function Sessions({ workouts }: { workouts: WorkoutDto[] }) {
+function Sessions({ workouts, onEdit }: { workouts: WorkoutDto[]; onEdit: (session: WorkoutDto) => void }) {
   const { t, tf, locale } = useI18n();
   const f = useFormat();
   const refresh = useRefreshGym();
@@ -359,6 +385,7 @@ function Sessions({ workouts }: { workouts: WorkoutDto[] }) {
                     <span className="truncate text-[15px] font-bold">{w.name}</span>
                     <span className="text-xs font-semibold text-muted">
                       {[
+                        w.healthName,
                         tf("gym.exercisesCount", { n: w.exercises.length }),
                         w.minutes != null ? tf("gym.minutes", { min: w.minutes }) : null,
                         w.kcal != null ? tf("gym.kcal", { kcal: f.number(w.kcal, 0) }) : null,
@@ -368,24 +395,33 @@ function Sessions({ workouts }: { workouts: WorkoutDto[] }) {
                     </span>
                   </span>
                   {w.source === "claude" && <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-bold text-ink-2">{t("gym.byClaude")}</span>}
+                  {w.healthName && <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-bold text-ink-2">{t("gym.byWatch")}</span>}
                   <FiChevronDown className="shrink-0 text-muted transition group-open:rotate-180" aria-hidden />
                 </summary>
                 <div className="flex flex-col gap-1.5 px-4 pb-3">
                   {w.exercises.map((e, i) => (
                     <div key={i} className="flex items-baseline justify-between gap-3 text-sm">
-                      <span className="min-w-0 font-semibold">{e.name}</span>
-                      <span className="shrink-0 text-xs font-bold text-ink-2">{prescription({ ...e, restSec: null })}</span>
+                      <span className="min-w-0 font-semibold">
+                        {e.name}
+                        {e.planned && <span className="ml-1.5 rounded-full bg-surface-2 px-1.5 py-0.5 text-[10px] font-bold text-muted">{t("gym.planned")}</span>}
+                      </span>
+                      <span className={`shrink-0 text-xs font-bold ${e.planned ? "text-muted" : "text-ink-2"}`}>{prescription({ ...e, restSec: null })}</span>
                     </div>
                   ))}
                   {w.note && <p className="text-xs font-semibold text-muted italic">{w.note}</p>}
-                  <button
-                    type="button"
-                    disabled={remove.isPending}
-                    onClick={() => confirm(t("gym.deleteSessionConfirm")) && remove.mutate(w.id)}
-                    className="flex min-h-10 items-center gap-1.5 self-start text-sm font-bold text-bad-text"
-                  >
-                    <FiTrash2 size={14} aria-hidden /> {t("gym.deleteSession")}
-                  </button>
+                  <div className="flex gap-5">
+                    <button type="button" onClick={() => onEdit(w)} className="flex min-h-10 items-center gap-1.5 text-sm font-bold text-brand">
+                      <FiEdit2 size={14} aria-hidden /> {t("gym.editSession")}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={remove.isPending}
+                      onClick={() => confirm(t("gym.deleteSessionConfirm")) && remove.mutate(w.id)}
+                      className="flex min-h-10 items-center gap-1.5 text-sm font-bold text-bad-text"
+                    >
+                      <FiTrash2 size={14} aria-hidden /> {t("gym.deleteSession")}
+                    </button>
+                  </div>
                 </div>
               </details>
             );
@@ -396,53 +432,96 @@ function Sessions({ workouts }: { workouts: WorkoutDto[] }) {
   );
 }
 
-type LogRow = { exerciseId: string; name: string; sets: string; reps: string; weight: string; minutes: string; item: RoutineItem; skip: boolean };
+type LogRow = { exerciseId: string | null; name: string; sets: string; reps: string; weight: string; minutes: string; item: RoutineItem | null; skip: boolean };
 
-/** "Lo hice": the training day as planned, to adjust to what was done and save as a session. */
-function LogModal({ routine, day, byId, bodyKg, onClose }: { routine: RoutineDto; day: RoutineDay; byId: Map<string, ExerciseDto>; bodyKg: number | null; onClose: () => void }) {
+/**
+ * "Lo hice": the training day as planned, to adjust to what was done and save as a session. With
+ * a session, edits it instead: what the Watch session copied as planned becomes what was done.
+ */
+function LogModal({
+  routine,
+  day,
+  session,
+  byId,
+  bodyKg,
+  onClose,
+}: {
+  routine: RoutineDto | null;
+  day: RoutineDay | null;
+  session?: WorkoutDto;
+  byId: Map<string, ExerciseDto>;
+  bodyKg: number | null;
+  onClose: () => void;
+}) {
   const { t, tf, te } = useI18n();
   const f = useFormat();
   const refresh = useRefreshGym();
   const text = (n: number | null) => (n == null ? "" : String(n));
   const [rows, setRows] = useState<LogRow[]>(
-    day.items.map((item) => ({
-      exerciseId: item.exerciseId,
-      name: byId.get(item.exerciseId)?.name ?? "?",
-      sets: text(item.sets),
-      reps: item.reps ?? "",
-      weight: text(item.weightKg),
-      minutes: text(item.minutes),
-      item,
-      skip: false,
-    })),
+    session
+      ? session.exercises.map((e) => ({
+          exerciseId: e.exerciseId,
+          name: e.name,
+          sets: text(e.sets),
+          reps: e.reps ?? "",
+          weight: text(e.weightKg),
+          minutes: text(e.minutes),
+          item: day?.items.find((i) => i.exerciseId === e.exerciseId) ?? null,
+          skip: false,
+        }))
+      : (day?.items ?? []).map((item) => ({
+          exerciseId: item.exerciseId,
+          name: byId.get(item.exerciseId)?.name ?? "?",
+          sets: text(item.sets),
+          reps: item.reps ?? "",
+          weight: text(item.weightKg),
+          minutes: text(item.minutes),
+          item,
+          skip: false,
+        })),
   );
   const [problem, setProblem] = useState<string | null>(null);
   const done = rows.filter((r) => !r.skip);
   // The estimate follows what was done: the sets or minutes typed, the same intensity.
-  const asItem = (r: LogRow): RoutineItem => ({ ...r.item, sets: parseNum(r.sets) ?? r.item.sets, minutes: parseNum(r.minutes) ?? r.item.minutes, kcal: null });
-  const kcals = done.map((r) => (r.item.kcal != null && r.sets === text(r.item.sets) && r.minutes === text(r.item.minutes) ? r.item.kcal : itemKcal(asItem(r), byId.get(r.exerciseId), bodyKg)));
-  const kcal = kcals.some((k) => k === null) ? null : kcals.reduce<number>((a, k) => a + k!, 0);
-  const [minutes, setMinutes] = useState(String(Math.round(day.items.reduce((s, i) => s + itemMinutes(i), 0))));
+  const asItem = (r: LogRow): RoutineItem => {
+    const base = r.item ?? { exerciseId: r.exerciseId ?? "", sets: null, reps: null, weightKg: null, minutes: null, restSec: null, kcal: null, note: null };
+    return { ...base, sets: parseNum(r.sets) ?? base.sets, minutes: parseNum(r.minutes) ?? base.minutes, kcal: null };
+  };
+  const kcals = done.map((r) =>
+    r.item?.kcal != null && r.sets === text(r.item.sets) && r.minutes === text(r.item.minutes)
+      ? r.item.kcal
+      : itemKcal(asItem(r), r.exerciseId ? byId.get(r.exerciseId) : undefined, bodyKg),
+  );
+  const estimate = kcals.some((k) => k === null) ? null : kcals.reduce<number>((a, k) => a + k!, 0);
+  // What the Watch measured beats an estimate.
+  const kcal = session?.healthName && session.kcal != null ? session.kcal : (estimate ?? session?.kcal ?? null);
+  const [minutes, setMinutes] = useState(session ? text(session.minutes) : String(Math.round((day?.items ?? []).reduce((s, i) => s + itemMinutes(i), 0))));
   const set = (i: number, patch: Partial<LogRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const name = session?.name ?? day?.name ?? "";
   const save = useMutation({
     mutationFn: () => {
+      const exercises = done.map((r) => ({
+        exerciseId: r.exerciseId,
+        name: r.name,
+        sets: parseNum(r.sets) === null ? null : Math.round(parseNum(r.sets)!),
+        reps: r.reps.trim() || null,
+        weightKg: parseNum(r.weight),
+        minutes: parseNum(r.minutes),
+      }));
+      if (session) {
+        const { date, time, routineId, dayId, note } = session;
+        return api.updateWorkout(session.id, { date, time, name, routineId, dayId, minutes: parseNum(minutes), kcal, exercises, note });
+      }
       const now = new Date();
       return api.addWorkout({
         date: localIso(now.getTime()),
         time: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
-        name: day.name,
-        routineId: routine.id,
-        dayId: day.id,
+        name,
+        routineId: routine?.id ?? null,
+        dayId: day?.id ?? null,
         minutes: parseNum(minutes),
         kcal,
-        exercises: done.map((r) => ({
-          exerciseId: r.exerciseId,
-          name: r.name,
-          sets: parseNum(r.sets) === null ? null : Math.round(parseNum(r.sets)!),
-          reps: r.reps.trim() || null,
-          weightKg: parseNum(r.weight),
-          minutes: parseNum(r.minutes),
-        })),
+        exercises,
       });
     },
     onSuccess: async () => {
@@ -453,9 +532,9 @@ function LogModal({ routine, day, byId, bodyKg, onClose }: { routine: RoutineDto
   });
   const small = "h-11 w-full min-w-0 rounded-xl border border-line bg-surface px-2 text-center font-semibold text-ink outline-none focus:border-2 focus:border-brand";
   return (
-    <Modal title={tf("gym.logTitle", { name: day.name })} onClose={onClose}>
+    <Modal title={tf(session ? "gym.editTitle" : "gym.logTitle", { name })} onClose={onClose}>
       <div className="mt-4 flex flex-col gap-4">
-        <p className="text-sm text-muted">{t("gym.logHint")}</p>
+        <p className="text-sm text-muted">{t(session?.exercises.some((e) => e.planned) ? "gym.editHint" : "gym.logHint")}</p>
         {rows.map((r, i) => (
           <div key={i} className={`flex flex-col gap-1.5 ${r.skip ? "opacity-45" : ""}`}>
             <div className="flex items-center justify-between gap-2">

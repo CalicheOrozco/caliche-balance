@@ -139,3 +139,75 @@ describe("gym", () => {
     expect((await agent.delete(`/api/gym/workouts/${done.body.id}`)).status).toBe(204);
   });
 });
+
+describe("gym sessions from Apple Health", () => {
+  it("counts the Watch's workouts as the routine's overdue days, joins the cardio around them, once", async () => {
+    const agent = await signedIn("gym-watch");
+    const p = (await agent.post("/api/gym/exercises").send(press)).body;
+    const b = (await agent.post("/api/gym/exercises").send(bike)).body;
+    // Monday is chest, Thursday is cardio (the week of Monday 2026-11-30).
+    const routine = (
+      await agent.post("/api/gym/routines").send({
+        name: "Semana",
+        author: "claude",
+        days: [{ name: "Lunes · Pecho", weekday: 1, items: [{ exerciseId: p.id, sets: 3, reps: "10", weightKg: 40 }] }, { name: "Jueves · Cardio", weekday: 4, items: [{ exerciseId: b.id, minutes: 20 }] }],
+      })
+    ).body;
+    const [chest, cardio] = routine.days as { id: string }[];
+    const { key } = (await agent.post("/api/me/apple-health/key")).body;
+    const send = (workouts: object[]) => request(app).post("/api/apple-health/ingest").set("Authorization", `Bearer ${key}`).send({ data: { workouts } });
+    const warmUp = { id: "w-0", name: "Indoor Cycle", start: "2026-11-30 06:45:00 -0400", end: "2026-11-30 06:58:00 -0400", duration: 780, activeEnergyBurned: { qty: 80, units: "kcal" } };
+    const strength = { id: "w-1", name: "Traditional Strength Training", start: "2026-11-30 07:05:00 -0400", end: "2026-11-30 07:57:00 -0400", duration: 3120, activeEnergyBurned: { qty: 310, units: "kcal" } };
+    const walk = { id: "w-2", name: "Outdoor Walk", start: "2026-11-30 18:00:00 -0400", end: "2026-11-30 18:30:00 -0400", duration: 1800 };
+
+    // The warm-up arrives alone first (the hourly send ran while the weights went on): it takes
+    // the pending cardio day.
+    expect((await send([warmUp])).body.workouts).toEqual([expect.objectContaining({ name: "Jueves · Cardio", dayId: cardio!.id, minutes: 13 })]);
+    // The weights take the warm-up into Monday's session, as planned, and free the cardio day,
+    // which the evening walk then takes: the bike counts as done, not planned.
+    const first = await send([warmUp, strength, walk]);
+    expect(first.status).toBe(200);
+    expect(first.body.workouts).toEqual([
+      expect.objectContaining({
+        date: "2026-11-30",
+        time: "06:45",
+        name: "Lunes · Pecho",
+        routineId: routine.id,
+        dayId: chest!.id,
+        minutes: 65,
+        kcal: 390,
+        source: "health",
+        healthName: "Traditional Strength Training + Indoor Cycle",
+        exercises: [{ exerciseId: p.id, name: press.name, sets: 3, reps: "10", weightKg: 40, minutes: null, planned: true }],
+      }),
+      expect.objectContaining({ name: "Jueves · Cardio", dayId: cardio!.id, minutes: 30, kcal: null, healthName: "Outdoor Walk", exercises: [{ exerciseId: b.id, name: bike.name, sets: null, reps: null, weightKg: null, minutes: 20 }] }),
+    ]);
+    // Sent again (it sends yesterday and today every hour): nothing new.
+    expect((await send([warmUp, strength, walk])).body.workouts).toEqual([]);
+    expect((await agent.get("/api/me")).body.appleHealth.lastAttempt).toMatchObject({ ok: true, workouts: 0 });
+    expect((await agent.get("/api/gym")).body.workouts).toHaveLength(2);
+
+    // Every day of the week done: more weights are an extra session.
+    const tuesday = await send([{ ...strength, id: "w-3", start: "2026-12-01 07:05:00 -0400", end: "2026-12-01 07:57:00 -0400" }]);
+    expect(tuesday.body.workouts).toEqual([expect.objectContaining({ name: "Traditional Strength Training", routineId: null, dayId: null, exercises: [] })]);
+
+    // Logged by hand first: the Watch fills in its minutes and calories, and cardio within the
+    // hour adds up.
+    await agent.post("/api/gym/workouts").send({ date: "2026-12-02", name: "Pecho extra", exercises: [] });
+    const filled = await send([{ ...strength, id: "w-4", start: "2026-12-02 07:00:00 -0400", end: "2026-12-02 07:25:00 -0400", duration: 1500 }]);
+    expect(filled.body.workouts).toEqual([expect.objectContaining({ name: "Pecho extra", source: "manual", time: "07:00", minutes: 25, kcal: 310, healthName: "Traditional Strength Training" })]);
+    const run = await send([{ id: "w-5", name: "Indoor Run", start: "2026-12-02 07:40:00 -0400", end: "2026-12-02 08:00:00 -0400", duration: 1200, activeEnergyBurned: { qty: 200, units: "kcal" } }]);
+    expect(run.body.workouts).toEqual([expect.objectContaining({ name: "Pecho extra", minutes: 45, kcal: 510, healthName: "Traditional Strength Training + Indoor Run" })]);
+
+    // Editing a Watch session makes its exercises real.
+    const monday = (await agent.get("/api/gym")).body.workouts.find((w: { dayId: string | null }) => w.dayId === chest!.id);
+    const edited = await agent.put(`/api/gym/workouts/${monday.id}`).send({ ...monday, exercises: [{ ...monday.exercises[0], weightKg: 45 }] });
+    expect(edited.body.exercises).toEqual([{ exerciseId: p.id, name: press.name, sets: 3, reps: "10", weightKg: 45, minutes: null }]);
+    expect(edited.body).toMatchObject({ source: "health", healthName: "Traditional Strength Training + Indoor Cycle" });
+
+    // Deleted, it stays deleted, warm-up included.
+    expect((await agent.delete(`/api/gym/workouts/${monday.id}`)).status).toBe(204);
+    expect((await send([warmUp, strength])).body.workouts).toEqual([]);
+    expect((await agent.get("/api/gym")).body.workouts).toHaveLength(3);
+  });
+});
