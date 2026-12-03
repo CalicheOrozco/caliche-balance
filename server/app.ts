@@ -39,6 +39,7 @@ import { deleteZeppDataFor, zeppRoutes } from "./zeppRoutes.ts";
 import { dietRoutes } from "./diet.ts";
 import { gymRoutes } from "./gym.ts";
 import { adviceRoutes } from "./advice.ts";
+import { videoRoutes } from "./videoRoutes.ts";
 
 export interface AppOptions {
   /** Resolves the database lazily so a cold serverless start connects on first request. */
@@ -53,6 +54,8 @@ export interface AppOptions {
   push?: PushSender;
   /** Why push is off, so the app can say whether the keys are missing or malformed. */
   pushProblem?: "missing" | "invalid" | null;
+  /** Fetches exercise videos for /api/video; tests pass a fake. */
+  fetchVideo?: (url: string) => Promise<globalThis.Response>;
 }
 
 const MAX_MEASUREMENTS_PAGE = 1000;
@@ -90,7 +93,7 @@ function toUserDto(user: UserDoc): UserDto {
   };
 }
 
-export function createApp({ getCollections, secureCookies, zepp = zeppClient, cronSecret, push, pushProblem = null }: AppOptions) {
+export function createApp({ getCollections, secureCookies, zepp = zeppClient, cronSecret, push, pushProblem = null, fetchVideo }: AppOptions) {
   const app = express();
   app.set("trust proxy", true);
   app.disable("x-powered-by");
@@ -536,6 +539,7 @@ export function createApp({ getCollections, secureCookies, zepp = zeppClient, cr
   router.use(dietRoutes({ collections: () => collections, withUser }));
   router.use(gymRoutes({ collections: () => collections, withUser }));
   router.use(adviceRoutes({ collections: () => collections, withUser }));
+  router.use(videoRoutes({ withUser, fetchFile: fetchVideo }));
 
   app.use("/api", router);
 

@@ -9,6 +9,7 @@ import { gymCopy } from "./copy/gym.ts";
 import { adviceCopy } from "./copy/advice.ts";
 import { labsCopy } from "./copy/labs.ts";
 import { meCopy } from "./copy/me.ts";
+import { searchCopy } from "./copy/search.ts";
 import { shellCopy } from "./copy/shell.ts";
 
 export type Language = "es" | "en";
@@ -231,6 +232,8 @@ const baseEs = {
   dayYesterday: "Ayer",
   sleepAsleep: "Dormiste {hours}",
   sleepSpan: "De {start} a {end}",
+  sleepSessions: "{n} sueños",
+  sleepSession: "{start} a {end} · {duration}",
   sleepInBed: "En cama: {hours}",
   sleepAwakenings: "Te despertaste {n} veces",
   sleepAwakeningsOne: "Te despertaste 1 vez",
@@ -839,7 +842,7 @@ const baseEs = {
  * Text added with the 2026 redesign lives in src/copy, one file per area of the app, each with
  * both languages side by side.
  */
-const es = { ...baseEs, ...shellCopy.es, ...homeCopy.es, ...bodyCopy.es, ...activityCopy.es, ...meCopy.es, ...labsCopy.es, ...foodCopy.es, ...dietCopy.es, ...gymCopy.es, ...adviceCopy.es };
+const es = { ...baseEs, ...shellCopy.es, ...homeCopy.es, ...bodyCopy.es, ...activityCopy.es, ...meCopy.es, ...labsCopy.es, ...foodCopy.es, ...dietCopy.es, ...gymCopy.es, ...adviceCopy.es, ...searchCopy.es };
 
 type Messages = typeof es;
 export type MessageKey = { [K in keyof Messages]: Messages[K] extends string ? K : never }[keyof Messages];
@@ -1059,6 +1062,8 @@ const baseEn: typeof baseEs = {
   dayYesterday: "Yesterday",
   sleepAsleep: "You slept {hours}",
   sleepSpan: "From {start} to {end}",
+  sleepSessions: "{n} sleeps",
+  sleepSession: "{start} to {end} · {duration}",
   sleepInBed: "In bed: {hours}",
   sleepAwakenings: "You woke up {n} times",
   sleepAwakeningsOne: "You woke up once",
@@ -1650,9 +1655,12 @@ const baseEn: typeof baseEs = {
   appVersionLocal: "App version: local (development, with your current changes)",
 };
 
-const en: Messages = { ...baseEn, ...shellCopy.en, ...homeCopy.en, ...bodyCopy.en, ...activityCopy.en, ...meCopy.en, ...labsCopy.en, ...foodCopy.en, ...dietCopy.en, ...gymCopy.en, ...adviceCopy.en };
+const en: Messages = { ...baseEn, ...shellCopy.en, ...homeCopy.en, ...bodyCopy.en, ...activityCopy.en, ...meCopy.en, ...labsCopy.en, ...foodCopy.en, ...dietCopy.en, ...gymCopy.en, ...adviceCopy.en, ...searchCopy.en };
 
 const messages: Record<Language, Messages> = { es, en };
+
+/** A message in both languages, for searching by either one. */
+export const bothLanguages = (key: MessageKey): [string, string] => [es[key] as string, en[key] as string];
 
 interface I18n {
   lang: Language;

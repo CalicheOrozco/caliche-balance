@@ -51,8 +51,9 @@ export function toAppleHealthStatus(a: NonNullable<UserDoc["appleHealth"]>): App
   };
 }
 
+/** The key from "Authorization: Bearer cbh_…", or the key pasted alone (apps like Health Auto Export make that easy to do). */
 function bearer(req: Request): string | null {
-  const match = /^Bearer\s+(\S+)$/i.exec(req.get("authorization") ?? "");
+  const match = /^(?:Bearer\s+)?(\S+)$/i.exec((req.get("authorization") ?? "").trim());
   return match ? match[1]! : null;
 }
 

@@ -28,7 +28,7 @@ import {
 import { api } from "../api.ts";
 import { localIso } from "../foodData.ts";
 import { type MessageKey, useI18n } from "../i18n.tsx";
-import { fromLinkRows, isVideo, LinkList, type LinkRow, LinksEditor, toLinkRows } from "../links.tsx";
+import { fromLinkRows, isVideo, LinkList, type LinkRow, LinksEditor, playableVideo, toLinkRows } from "../links.tsx";
 import { Avatar, BackLink, Button, Callout, Card, Field, Loading, Modal, PageHeader, Segmented, useFormat } from "../ui.tsx";
 
 /** A number as typed, with a comma or a dot; null when empty or not a number. */
@@ -86,7 +86,7 @@ function ExerciseThumb({ exercise, size = 44, className = "" }: { exercise?: Par
   }
   if (video && broken !== video) {
     // "#t=0.1" makes Safari draw that frame without playing; nothing more than its metadata loads.
-    return <video src={`${video}#t=0.1`} muted playsInline preload="metadata" style={box} onError={() => setBroken(video)} className={`${shell} bg-black object-cover`} aria-hidden />;
+    return <video src={`${playableVideo(video)}#t=0.1`} muted playsInline preload="metadata" style={box} onError={() => setBroken(video)} className={`${shell} bg-black object-cover`} aria-hidden />;
   }
   return (
     <span style={{ ...box, fontSize: size * 0.5 }} className={`${shell} flex items-center justify-center bg-brand-soft`} aria-hidden>

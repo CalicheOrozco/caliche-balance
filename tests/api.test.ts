@@ -169,6 +169,9 @@ describe("Caliche Balance API", () => {
 
     // Wrong or missing keys, empty days and other people's data are refused.
     expect((await shortcut("cbh_inventada", { steps: 1 })).status).toBe(401);
+    // The key pasted without "Bearer " (easy to do in Health Auto Export) works too.
+    expect((await request(app).post("/api/apple-health/ingest").set("Authorization", made.body.key).send({ steps: 1, date: "2026-10-07" })).status).toBe(200);
+    expect((await request(app).post("/api/apple-health/ingest").set("Authorization", "cbh_inventada").send({ steps: 1 })).status).toBe(401);
     expect((await request(app).post("/api/apple-health/ingest").send({ steps: 1 })).status).toBe(401);
     expect((await shortcut(made.body.key, { date: "2026-10-03" })).body.fields).toEqual([{ path: "days.0", code: "health-empty" }]);
 

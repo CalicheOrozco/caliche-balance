@@ -190,7 +190,7 @@ describe("sleep", () => {
     ]);
   });
 
-  it("splits several days of samples into nights, one per wake-up day, and leaves naps out", () => {
+  it("splits several days of samples into nights, one per wake-up day, with that day's naps added", () => {
     const at = (day: string, time: string) => `2026-10-${day}T${time}:00-03:00`;
     const text = [
       // The search window starts in the middle of this night: dropped.
@@ -208,14 +208,41 @@ describe("sleep", () => {
     ].join("\n");
     const nights = sleepNights(text);
     expect([...nights.keys()]).toEqual(["2026-10-24", "2026-10-25"]);
-    expect(summarizeSleep(nights.get("2026-10-24")!)).toMatchObject({ asleepMin: 450, awakenings: 0 });
+    // The night and the nap of the 24th, added up as the Health app does.
+    expect(summarizeSleep(nights.get("2026-10-24")!)).toMatchObject({
+      asleepMin: 490,
+      awakenings: 0,
+      sessions: [
+        { start: "2026-10-24T02:30:00.000Z", end: "2026-10-24T10:00:00.000Z", asleepMin: 450 },
+        { start: "2026-10-24T18:00:00.000Z", end: "2026-10-24T18:40:00.000Z", asleepMin: 40 },
+      ],
+    });
     expect(summarizeSleep(nights.get("2026-10-25")!)).toMatchObject({ asleepMin: 662, awakenings: 1 });
     // What the Shortcut sends lands on those days.
     const { days } = readHealthSend({ sleep: text });
     expect(days.map((d) => [d.date, d.sleep?.asleepMin])).toEqual([
-      ["2026-10-24", 450],
+      ["2026-10-24", 490],
       ["2026-10-25", 662],
     ]);
+  });
+
+  it("adds a short night with stages and an afternoon nap without them", () => {
+    const at = (time: string) => `2026-11-30T${time}:00-04:00`;
+    const text = [
+      // A bad night, recorded by the Watch with stages.
+      `${at("02:00")}|${at("03:00")}|Core`,
+      `${at("03:00")}|${at("03:20")}|Awake`,
+      `${at("03:20")}|${at("03:50")}|Deep`,
+      `${at("03:50")}|${at("04:40")}|REM`,
+      // A nap in the afternoon, only "Asleep" from the iPhone.
+      `${at("16:15")}|${at("18:27")}|Asleep`,
+    ].join("\n");
+    const day = summarizeSleep(sleepNights(text).get("2026-11-30")!);
+    expect(day).toMatchObject({ asleepMin: 140 + 132, deepMin: 30, remMin: 50, coreMin: 60, awakenings: 1, start: "2026-11-30T06:00:00.000Z", end: "2026-11-30T22:27:00.000Z" });
+    expect(day!.sessions!.map((s) => s.asleepMin)).toEqual([140, 132]);
+    expect(day!.segments!.at(-1)).toEqual({ stage: "asleep", start: "2026-11-30T20:15:00.000Z", end: "2026-11-30T22:27:00.000Z" });
+    // One sleep alone has no sessions.
+    expect(summarizeSleep(text.split("\n").slice(0, 4).join("\n"))!.sessions).toBeUndefined();
   });
 
   it("works without an Apple Watch (only in bed or asleep) and with nothing readable", () => {
