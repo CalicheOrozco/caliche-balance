@@ -12,7 +12,7 @@ import { type Row, type Series, Spark, TrendChart } from "../charts.tsx";
 import { type MessageKey, useI18n } from "../i18n.tsx";
 import { DatePicker } from "../DatePicker.tsx";
 import { BulbIcon } from "../icons.tsx";
-import { Avatar, BackLink, Card, PageHeader, Rings, SectionHeader, Segmented, signed, useFormat } from "../ui.tsx";
+import { Avatar, BackLink, Card, Loading, PageHeader, Rings, SectionHeader, Segmented, signed, useFormat } from "../ui.tsx";
 
 type RangeKey = "30" | "90" | "365";
 
@@ -623,7 +623,7 @@ export function StepsHistoryPage({ user }: { user: UserDto }) {
       </div>
     </>
   );
-  if (query.isPending && connected) return <div className="flex flex-col gap-3.5">{header}<p className="py-10 text-center text-muted">…</p></div>;
+  if (query.isPending && connected) return <div className="flex flex-col gap-3.5">{header}<Loading /></div>;
   if (days.length === 0) {
     return (
       <div className="flex flex-col gap-3.5">

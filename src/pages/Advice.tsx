@@ -6,7 +6,7 @@ import { ADVICE_TOPICS, type AdviceDto, type AdviceTopic } from "../../shared/ad
 import { api } from "../api.ts";
 import { useI18n } from "../i18n.tsx";
 import { LinkList } from "../links.tsx";
-import { BackLink, Card, useFormat } from "../ui.tsx";
+import { BackLink, Card, Loading, useFormat } from "../ui.tsx";
 
 export function useAdvice() {
   return useQuery({ queryKey: ["advice"], queryFn: api.advice });
@@ -46,7 +46,7 @@ export function AdvicePage() {
       </div>
 
       {query.isPending ? (
-        <p className="py-10 text-center text-muted">…</p>
+        <Loading />
       ) : list.length === 0 ? (
         <Card className="flex flex-col gap-2">
           <h2 className="text-lg font-extrabold">{t("advice.empty")}</h2>

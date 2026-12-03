@@ -12,6 +12,22 @@ import { type MessageKey, useI18n } from "./i18n.tsx";
  * soft shadow that disappears in dark mode; text is Manrope with tabular figures.
  */
 
+/** A spinning ring while something loads; screen readers hear "Loading". */
+export function Loading({ className = "py-10", label }: { className?: string; label?: string }) {
+  const { t } = useI18n();
+  return (
+    <div role="status" className={`flex flex-col items-center justify-center gap-3 ${className}`}>
+      <span className="size-8 animate-spin rounded-full border-[3px] border-brand/20 border-t-brand" aria-hidden />
+      {label ? <span className="text-sm font-semibold text-muted">{label}</span> : <span className="sr-only">{t("loading")}</span>}
+    </div>
+  );
+}
+
+/** A small spinner inside a button or a line of text. */
+export function Spinner({ className = "" }: { className?: string }) {
+  return <span className={`inline-block size-4 animate-spin rounded-full border-2 border-current/30 border-t-current align-[-2px] ${className}`} aria-hidden />;
+}
+
 export function Card({ children, className = "", padded = true }: { children: ReactNode; className?: string; padded?: boolean }) {
   return (
     <section className={`rounded-[28px] border border-line bg-surface shadow-card ${padded ? "p-5" : "overflow-hidden"} ${className}`}>

@@ -17,7 +17,7 @@ import { ReadingPage } from "./pages/Reading.tsx";
 import { AchievementsPage } from "./pages/Achievements.tsx";
 import { ProfileForm, SettingsPage } from "./pages/Settings.tsx";
 import { useAutoSync } from "./pages/Zepp.tsx";
-import { Card, Logo } from "./ui.tsx";
+import { Card, Loading, Logo } from "./ui.tsx";
 
 // The chart library is large, so the pages with charts load only when they are opened.
 const TrendsPage = lazy(() => import("./pages/History.tsx").then((m) => ({ default: m.TrendsPage })));
@@ -151,7 +151,7 @@ function SignedIn({ user }: { user: UserDto }) {
   return (
     <Shell>
       {measurements.isPending ? (
-        <p className="py-10 text-center text-muted">…</p>
+        <Loading />
       ) : (
         <Routes>
           <Route
@@ -172,7 +172,7 @@ function SignedIn({ user }: { user: UserDto }) {
           <Route
             path="/cuerpo/tendencias"
             element={
-              <Suspense fallback={<p className="py-10 text-center text-muted">…</p>}>
+              <Suspense fallback={<Loading />}>
                 <TrendsPage profile={profile} measurements={list} goals={user.goals} />
               </Suspense>
             }
@@ -180,7 +180,7 @@ function SignedIn({ user }: { user: UserDto }) {
           <Route
             path="/cuerpo/pesadas"
             element={
-              <Suspense fallback={<p className="py-10 text-center text-muted">…</p>}>
+              <Suspense fallback={<Loading />}>
                 <WeighInsPage profile={profile} measurements={list} goals={user.goals} />
               </Suspense>
             }
@@ -188,7 +188,7 @@ function SignedIn({ user }: { user: UserDto }) {
           <Route
             path="/cuerpo/estudios"
             element={
-              <Suspense fallback={<p className="py-10 text-center text-muted">…</p>}>
+              <Suspense fallback={<Loading />}>
                 <LabsPage profile={profile} measurements={list} />
               </Suspense>
             }
@@ -196,7 +196,7 @@ function SignedIn({ user }: { user: UserDto }) {
           <Route
             path="/estudios/nuevo"
             element={
-              <Suspense fallback={<p className="py-10 text-center text-muted">…</p>}>
+              <Suspense fallback={<Loading />}>
                 <AddLabPage profile={profile} />
               </Suspense>
             }
@@ -204,7 +204,7 @@ function SignedIn({ user }: { user: UserDto }) {
           <Route
             path="/estudios/:id"
             element={
-              <Suspense fallback={<p className="py-10 text-center text-muted">…</p>}>
+              <Suspense fallback={<Loading />}>
                 <LabStudyPage profile={profile} measurements={list} />
               </Suspense>
             }
@@ -212,7 +212,7 @@ function SignedIn({ user }: { user: UserDto }) {
           <Route
             path="/historial"
             element={
-              <Suspense fallback={<p className="py-10 text-center text-muted">…</p>}>
+              <Suspense fallback={<Loading />}>
                 <HistoryPage profile={profile} measurements={list} goals={user.goals} />
               </Suspense>
             }
@@ -220,7 +220,7 @@ function SignedIn({ user }: { user: UserDto }) {
           <Route
             path="/actividad"
             element={
-              <Suspense fallback={<p className="py-10 text-center text-muted">…</p>}>
+              <Suspense fallback={<Loading />}>
                 <ActivityPage user={user} />
               </Suspense>
             }
@@ -228,7 +228,7 @@ function SignedIn({ user }: { user: UserDto }) {
           <Route
             path="/comida"
             element={
-              <Suspense fallback={<p className="py-10 text-center text-muted">…</p>}>
+              <Suspense fallback={<Loading />}>
                 <FoodPage user={user} profile={profile} measurements={list} />
               </Suspense>
             }
@@ -254,12 +254,12 @@ function SignedIn({ user }: { user: UserDto }) {
               ["/actividad/gym", <Navigate to="/ejercicio" replace />],
             ] as const
           ).map(([path, page]) => (
-            <Route key={path} path={path} element={<Suspense fallback={<p className="py-10 text-center text-muted">…</p>}>{page}</Suspense>} />
+            <Route key={path} path={path} element={<Suspense fallback={<Loading />}>{page}</Suspense>} />
           ))}
           <Route
             path="/actividad/pasos"
             element={
-              <Suspense fallback={<p className="py-10 text-center text-muted">…</p>}>
+              <Suspense fallback={<Loading />}>
                 <StepsHistoryPage user={user} />
               </Suspense>
             }
@@ -288,7 +288,11 @@ export function App() {
 
   if (me.isPending) {
     // Offline with nothing saved yet: say so instead of showing a blank screen.
-    return online ? null : (
+    return online ? (
+      <main className="flex min-h-dvh items-center justify-center">
+        <Loading />
+      </main>
+    ) : (
       <main className="mx-auto flex min-h-dvh max-w-md items-center px-6 text-center text-ink-2">
         <p>{t("offlineNoData")}</p>
       </main>

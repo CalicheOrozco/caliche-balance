@@ -4,7 +4,7 @@ import { FiRefreshCw } from "react-icons/fi";
 import type { ZeppStatusDto } from "../../shared/schemas.ts";
 import { api } from "../api.ts";
 import { type MessageKey, useI18n } from "../i18n.tsx";
-import { Button, Card, CopyButton, Field, PasswordField, useFormat } from "../ui.tsx";
+import { Button, Card, CopyButton, Field, PasswordField, Spinner, useFormat } from "../ui.tsx";
 
 export function useZeppStatus() {
   return useQuery({ queryKey: ["zepp"], queryFn: api.zeppStatus });
@@ -104,7 +104,7 @@ function ConnectForm({ title }: { title?: string }) {
       <Field label={t("zeppUserId")} value={userId} onChange={(e) => setUserId(e.target.value)} inputMode="numeric" required />
       <ErrorText error={connect.error} />
       <Button type="submit" disabled={connect.isPending} className="w-full">
-        {connect.isPending ? "…" : t("connect")}
+        {connect.isPending ? <Spinner /> : t("connect")}
       </Button>
     </form>
   );

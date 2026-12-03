@@ -6,7 +6,7 @@ import { type ProfileDto, REWARD_KINDS, type RewardKind, rewardProgress, type St
 import { BadgeMedal, ChallengeRow, StreakHero, TIER_LOOK, useBadgeNames, useBodyNow, useNewLevels } from "../achievements.tsx";
 import { api, useAchievementsQuery, useMe } from "../api.ts";
 import { type MessageKey, useI18n } from "../i18n.tsx";
-import { Avatar, Button, Card, Field, Modal, PageHeader, Progress, SectionHeader, Segmented, useFormat } from "../ui.tsx";
+import { Avatar, Button, Card, Field, Loading, Modal, PageHeader, Progress, SectionHeader, Segmented, useFormat } from "../ui.tsx";
 
 const GROUPS: BadgeGroup[] = ["habit", "health", "goals", ...HEALTH_BADGE_GROUPS];
 
@@ -324,7 +324,7 @@ export function AchievementsPage({ user, profile }: { user: UserDto; profile: Pr
     return (
       <div className="flex flex-col gap-3.5">
         {header()}
-        <p className="py-10 text-center text-muted">{query.error ? t("error.generic") : "…"}</p>
+        query.error ? <p className="py-10 text-center text-muted">{t("error.generic")}</p> : <Loading />
       </div>
     );
   const earned = a.badges.filter((b) => b.level > 0).length;

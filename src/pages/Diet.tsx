@@ -20,7 +20,7 @@ import { api } from "../api.ts";
 import { localIso } from "../foodData.ts";
 import { fromLinkRows, LinkList, type LinkRow, LinksEditor, toLinkRows } from "../links.tsx";
 import { type MessageKey, useI18n } from "../i18n.tsx";
-import { BackLink, Button, Callout, Card, Field, Modal, PageHeader, Progress, Segmented, TabPills, useFormat } from "../ui.tsx";
+import { BackLink, Button, Callout, Card, Field, Loading, Modal, PageHeader, Progress, Segmented, TabPills, useFormat } from "../ui.tsx";
 
 // ---- Data ---------------------------------------------------------------------------------------
 
@@ -283,7 +283,7 @@ export function DietPage() {
     return (
       <div className="flex flex-col gap-3.5">
         <FoodTabs />
-        <p className="py-10 text-center text-muted">…</p>
+        <Loading />
       </div>
     );
   }
@@ -646,7 +646,7 @@ export function RecipeFormPage() {
   const diet = useDiet().data;
   const sourceId = id ?? params.get("de");
   const source = diet?.recipes.find((r) => r.id === sourceId);
-  if (sourceId && !diet) return <p className="py-10 text-center text-muted">…</p>;
+  if (sourceId && !diet) return <Loading />;
   const onSaved = async (saved: RecipeDto) => {
     await refresh();
     navigate(`/comida/receta/${saved.id}`, { replace: true });
@@ -795,7 +795,7 @@ type SlotRow = { id?: string; name: string; time: string; options: string[] };
 export function PlanFormPage() {
   const { id } = useParams();
   const diet = useDiet().data;
-  if (!diet) return <p className="py-10 text-center text-muted">…</p>;
+  if (!diet) return <Loading />;
   const plan = id ? diet.plans.find((p) => p.id === id) : undefined;
   return <PlanForm key={id ?? "new"} diet={diet} plan={plan} />;
 }
@@ -937,7 +937,7 @@ export function PortionsPage() {
     return (
       <div className="flex flex-col gap-3.5">
         <FoodTabs />
-        <p className="py-10 text-center text-muted">…</p>
+        <Loading />
       </div>
     );
   }
@@ -1049,7 +1049,7 @@ export function ShoppingPage() {
     return (
       <div className="flex flex-col gap-3.5">
         <FoodTabs />
-        <p className="py-10 text-center text-muted">…</p>
+        <Loading />
       </div>
     );
   }

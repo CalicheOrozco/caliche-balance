@@ -29,7 +29,7 @@ import { api } from "../api.ts";
 import { localIso } from "../foodData.ts";
 import { type MessageKey, useI18n } from "../i18n.tsx";
 import { fromLinkRows, isVideo, LinkList, type LinkRow, LinksEditor, toLinkRows } from "../links.tsx";
-import { Avatar, BackLink, Button, Callout, Card, Field, Modal, PageHeader, Segmented, useFormat } from "../ui.tsx";
+import { Avatar, BackLink, Button, Callout, Card, Field, Loading, Modal, PageHeader, Segmented, useFormat } from "../ui.tsx";
 
 /** A number as typed, with a comma or a dot; null when empty or not a number. */
 function parseNum(s: string): number | null {
@@ -121,7 +121,7 @@ export function GymPage() {
     return (
       <div className="flex flex-col gap-3.5">
         {header}
-        <p className="py-10 text-center text-muted">…</p>
+        <Loading />
       </div>
     );
   }
@@ -713,7 +713,7 @@ export function ExerciseBankPage() {
         </Link>
       </div>
       {!gym ? (
-        <p className="py-10 text-center text-muted">…</p>
+        <Loading />
       ) : exercises.length === 0 ? (
         <Card className="flex flex-col gap-3">
           <p className="text-[15px] font-medium text-ink-2">{t("gym.bankEmpty")}</p>
@@ -795,7 +795,7 @@ function TextArea({ label, value, onChange, rows = 2 }: { label: string; value: 
 export function ExerciseFormPage() {
   const { id } = useParams();
   const gym = useGym().data;
-  if (id && !gym) return <p className="py-10 text-center text-muted">…</p>;
+  if (id && !gym) return <Loading />;
   const exercise = id ? gym?.exercises.find((e) => e.id === id) : undefined;
   return <ExerciseForm key={id ?? "new"} exercise={exercise} />;
 }
@@ -933,7 +933,7 @@ const toItemRow = (i: RoutineItem): ItemRow => {
 export function RoutineFormPage() {
   const { id } = useParams();
   const gym = useGym().data;
-  if (!gym) return <p className="py-10 text-center text-muted">…</p>;
+  if (!gym) return <Loading />;
   const routine = id ? gym.routines.find((r) => r.id === id) : undefined;
   return <RoutineForm key={id ?? "new"} gym={gym} routine={routine} />;
 }
