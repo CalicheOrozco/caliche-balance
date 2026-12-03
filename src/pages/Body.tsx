@@ -6,7 +6,7 @@ import { bodyFatOf, compositionOf } from "../../shared/composition.ts";
 import { toCsv } from "../../shared/csv.ts";
 import { scoreOf } from "../../shared/score.ts";
 import { ageAt, type Band, healthyWeightRange, type Status } from "../../shared/reference.ts";
-import { type ReadingReport, type ReportItem, readingReport } from "../../shared/report.ts";
+import { partOfDay, type ReadingReport, type ReportItem, readingReport } from "../../shared/report.ts";
 import { CM_PER_IN, fromKilograms, type MeasurementDto, type ProfileDto } from "../../shared/schemas.ts";
 import { type MessageKey, useI18n } from "../i18n.tsx";
 import { Avatar, Callout, Card, IconButton, PageHeader, Rings, SectionHeader, STATUS_SOFT, TabPills, useFormat } from "../ui.tsx";
@@ -266,7 +266,22 @@ function CompositionCard({ profile, reading, measurements }: { profile: ProfileD
   const earlier = measurements
     .filter((m) => isFull(m) && compositionOf(profile, m) && at - new Date(m.measuredAt).getTime() >= 42 * DAY)
     .sort((a, b) => Math.abs(at - new Date(a.measuredAt).getTime() - 90 * DAY) - Math.abs(at - new Date(b.measuredAt).getTime() - 90 * DAY))[0];
-  const before = earlier ? compositionOf(profile, earlier) : null;
+  // Against the week of full weigh-ins ending there, from the same part of the day as this one when
+  // there are any: a single night reading shows more muscle than the morning ones.
+  const before = (() => {
+    if (!earlier) return null;
+    const end = new Date(earlier.measuredAt).getTime();
+    const week = measurements.flatMap((m) => {
+      const time = new Date(m.measuredAt).getTime();
+      const c = isFull(m) && time <= end && time > end - 7 * DAY ? compositionOf(profile, m) : null;
+      return c ? [{ m, c }] : [];
+    });
+    const part = partOfDay(reading.measuredAt);
+    const same = week.filter((x) => partOfDay(x.m.measuredAt) === part);
+    const used = same.length ? same : week;
+    const avg = (pick: (c: NonNullable<ReturnType<typeof compositionOf>>) => number) => used.reduce((sum, x) => sum + pick(x.c), 0) / used.length;
+    return used.length ? { fatMassKg: avg((c) => c.fatMassKg), skeletalMuscleKg: avg((c) => c.skeletalMuscleKg) } : null;
+  })();
   let recomposition: string | null = null;
   if (comp && before && earlier) {
     const months = Math.max(1, Math.round((at - new Date(earlier.measuredAt).getTime()) / (30 * DAY)));

@@ -120,17 +120,56 @@ export function readingReport(profile: ProfileFacts, reading: MeasurementDto, al
 
 export type ChangeKey = "weight" | "fatMass" | "skeletalMuscle";
 
+/** A change against the average of several weigh-ins; measuredAt is the newest of them. */
+export interface ChangeBasis {
+  delta: number;
+  measuredAt: string;
+  /** How many weigh-ins were averaged. */
+  count: number;
+}
+
 export interface Change {
   key: ChangeKey;
   /** Values up to and including this weigh-in, oldest first. */
   points: { time: number; value: number }[];
-  /** Against the newest weigh-in at least 30 days earlier. */
-  vsMonth: { delta: number; measuredAt: string } | null;
-  /** Against the first weigh-in that has this measure. */
-  vsFirst: { delta: number; measuredAt: string } | null;
+  /** Against the week of weigh-ins ending 30 days earlier. */
+  vsMonth: ChangeBasis | null;
+  /** Against the first week of weigh-ins that have this measure. */
+  vsFirst: ChangeBasis | null;
 }
 
 export const CHANGE_WINDOW_DAYS = 30;
+/** Weigh-ins averaged for a comparison: a week of them, so one odd reading does not decide it. */
+const BASIS_DAYS = 7;
+
+export type PartOfDay = "morning" | "afternoon" | "night";
+
+/**
+ * When in the day a weigh-in was, in the person's time zone. Water in the body changes over the
+ * day, and with it the impedance, so a night reading shows more muscle and less fat than the
+ * morning one: comparisons pair weigh-ins from the same part of the day. 4 a.m. to noon is
+ * morning, noon to 6 p.m. afternoon, the rest night (a 3 a.m. weigh-in is still the night's).
+ */
+export function partOfDay(measuredAt: string | number, timeZone?: string): PartOfDay {
+  const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone }).format(new Date(measuredAt))) % 24;
+  return hour >= 4 && hour < 12 ? "morning" : hour >= 12 && hour < 18 ? "afternoon" : "night";
+}
+
+type Point = { time: number; value: number; measuredAt: string };
+
+/**
+ * The average of the given weigh-ins from the same part of the day as `current`, or of all of them
+ * when none is from that part of the day.
+ */
+function basis(current: Point, candidates: Point[], timeZone?: string): ChangeBasis | null {
+  if (candidates.length === 0) return null;
+  const part = partOfDay(current.time, timeZone);
+  const same = candidates.filter((p) => partOfDay(p.time, timeZone) === part);
+  const used = same.length ? same : candidates;
+  const average = used.reduce((sum, p) => sum + p.value, 0) / used.length;
+  const newest = used.reduce((a, b) => (b.time > a.time ? b : a));
+  return { delta: current.value - average, measuredAt: newest.measuredAt, count: used.length };
+}
 
 function valueOf(key: ChangeKey, profile: ProfileFacts, m: MeasurementDto): number | null {
   if (key === "weight") return m.weightKg;
@@ -139,8 +178,13 @@ function valueOf(key: ChangeKey, profile: ProfileFacts, m: MeasurementDto): numb
   return key === "fatMass" ? c.fatMassKg : c.skeletalMuscleKg;
 }
 
-/** Weight, fat mass and skeletal muscle up to this weigh-in, with changes over a month and since the start. */
-export function recentChanges(profile: ProfileFacts, reading: MeasurementDto, all: MeasurementDto[]): Change[] {
+/**
+ * Weight, fat mass and skeletal muscle up to this weigh-in, with changes over a month and since the
+ * start. Each compares against the average of a week of weigh-ins from the same part of the day,
+ * not one reading: a single night weigh-in a month ago once made a month look like 4 kg of muscle
+ * lost. The time zone decides the part of the day; left out, it is the device's.
+ */
+export function recentChanges(profile: ProfileFacts, reading: MeasurementDto, all: MeasurementDto[], timeZone?: string): Change[] {
   const at = new Date(reading.measuredAt).getTime();
   const upTo = all
     .map((m) => ({ m, time: new Date(m.measuredAt).getTime() }))
@@ -154,14 +198,18 @@ export function recentChanges(profile: ProfileFacts, reading: MeasurementDto, al
     const current = points[points.length - 1];
     // A measure this weigh-in does not have has no change to show.
     if (!current || current.time !== at) return [];
-    const month = [...points].reverse().find((p) => p.time <= at - CHANGE_WINDOW_DAYS * DAY);
+    // The week ending at the newest weigh-in a month or more earlier.
+    const monthEnd = [...points].reverse().find((p) => p.time <= at - CHANGE_WINDOW_DAYS * DAY);
+    const month = monthEnd ? points.filter((p) => p.time <= monthEnd.time && p.time > monthEnd.time - BASIS_DAYS * DAY) : [];
+    // The first week, without this weigh-in.
     const first = points[0]!;
+    const start = points.filter((p) => p.time < at && p.time < first.time + BASIS_DAYS * DAY);
     return [
       {
         key,
         points: points.map(({ time, value }) => ({ time, value })),
-        vsMonth: month ? { delta: current.value - month.value, measuredAt: month.measuredAt } : null,
-        vsFirst: first.time === at ? null : { delta: current.value - first.value, measuredAt: first.measuredAt },
+        vsMonth: basis(current, month, timeZone),
+        vsFirst: basis(current, start, timeZone),
       },
     ];
   });

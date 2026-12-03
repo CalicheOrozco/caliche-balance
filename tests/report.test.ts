@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { recalculate } from "../shared/composition.ts";
-import { readingReport, recentChanges, waistFor } from "../shared/report.ts";
+import { partOfDay, readingReport, recentChanges, waistFor } from "../shared/report.ts";
 import type { MeasurementDto } from "../shared/schemas.ts";
 
 const profile = { sex: "male" as const, heightCm: 185, birthDate: "1998-01-01" };
@@ -79,13 +79,43 @@ describe("recentChanges", () => {
     const all = [reading(0, 99.55), reading(20, 100), reading(35, 101), reading(90, 95, { impedance: null })];
     const [weight, fatMass, muscle] = recentChanges(profile, all[0]!, all);
     expect(weight!.key).toBe("weight");
-    expect(weight!.vsMonth).toEqual({ delta: 99.55 - 101, measuredAt: all[2]!.measuredAt });
+    expect(weight!.vsMonth).toEqual({ delta: 99.55 - 101, measuredAt: all[2]!.measuredAt, count: 1 });
     expect(weight!.vsFirst!.delta).toBeCloseTo(4.55, 6);
     expect(weight!.points.map((p) => p.value)).toEqual([95, 101, 100, 99.55]);
     // Fat mass needs impedance, so the first weigh-in without it is skipped.
     expect(fatMass!.key).toBe("fatMass");
     expect(fatMass!.vsFirst!.measuredAt).toBe(all[2]!.measuredAt);
     expect(muscle!.key).toBe("skeletalMuscle");
+  });
+
+  it("compares with a week of weigh-ins from the same part of the day, not one night reading", () => {
+    const tz = "America/Moncton";
+    // 7:30 a.m. or 10:30 p.m. in Moncton (UTC-4 in winter), `daysAgo` days before now.
+    const at = (daysAgo: number, hourUtc: number, weightKg: number, impedance: number) => ({
+      ...reading(daysAgo, weightKg, { impedance }),
+      measuredAt: new Date(Date.UTC(2026, 10, 30 - daysAgo, hourUtc, 30)).toISOString(),
+    });
+    const today = at(0, 11, 98, 480);
+    const night = at(31, 2, 100, 448); // 10:30 p.m. the night before: more water, more "muscle"
+    const mornings = [at(32, 11, 100.4, 480), at(34, 11, 100.2, 482), at(36, 11, 100.3, 479)];
+    const all = [today, night, ...mornings];
+    const [weight, , muscle] = recentChanges(profile, today, all, tz);
+    // The three mornings are averaged; the night reading is left out.
+    expect(weight!.vsMonth!.count).toBe(3);
+    expect(weight!.vsMonth!.delta).toBeCloseTo(98 - 100.3, 6);
+    expect(weight!.vsMonth!.measuredAt).toBe(mornings[0]!.measuredAt);
+    // Against the night reading alone the muscle drop would be much larger.
+    const nightOnly = recentChanges(profile, today, [today, night], tz)[2]!;
+    expect(muscle!.vsMonth!.delta).toBeGreaterThan(nightOnly.vsMonth!.delta);
+    // With no morning a month back, any part of the day counts.
+    expect(recentChanges(profile, today, [today, night], tz)[0]!.vsMonth).toMatchObject({ count: 1, measuredAt: night.measuredAt });
+  });
+
+  it("tells the part of the day in the person's time zone", () => {
+    expect(partOfDay("2026-11-30T11:30:00Z", "America/Moncton")).toBe("morning");
+    expect(partOfDay("2026-11-30T18:00:00Z", "America/Moncton")).toBe("afternoon");
+    expect(partOfDay("2026-12-01T02:30:00Z", "America/Moncton")).toBe("night");
+    expect(partOfDay("2026-11-24T07:31:00Z", "America/Moncton")).toBe("night"); // 3:31 a.m.
   });
 
   it("has nothing to compare for the first weigh-in", () => {

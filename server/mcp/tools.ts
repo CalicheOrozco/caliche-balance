@@ -144,7 +144,7 @@ function presentWeighIn(profile: ProfileDto, m: MeasurementDto) {
 }
 
 /** The full report of one weigh-in: every rated measure with its band, the score, and changes. */
-function presentReport(profile: ProfileDto, m: MeasurementDto, all: MeasurementDto[]) {
+function presentReport(profile: ProfileDto, m: MeasurementDto, all: MeasurementDto[], timeZone?: string) {
   const report = readingReport(profile, m, all);
   return {
     ...presentWeighIn(profile, m),
@@ -160,10 +160,11 @@ function presentReport(profile: ProfileDto, m: MeasurementDto, all: MeasurementD
     healthyBodyFatRange: report.fatRange,
     waistUsed: report.waist,
     calicheScore: { score: report.score.score, parts: report.score.parts.map((p) => ({ part: p.part, value: r2(p.value), score: Math.round(p.score), weight: p.weight })) },
-    changes: recentChanges(profile, m, all).map((ch) => ({
+    // Each against the average of a week of weigh-ins from the same part of the day.
+    changes: recentChanges(profile, m, all, timeZone).map((ch) => ({
       measure: ch.key,
-      vsMonthAgo: ch.vsMonth ? { delta: r2(ch.vsMonth.delta), since: ch.vsMonth.measuredAt } : null,
-      vsFirst: ch.vsFirst ? { delta: r2(ch.vsFirst.delta), since: ch.vsFirst.measuredAt } : null,
+      vsMonthAgo: ch.vsMonth ? { delta: r2(ch.vsMonth.delta), since: ch.vsMonth.measuredAt, weighInsAveraged: ch.vsMonth.count } : null,
+      vsFirst: ch.vsFirst ? { delta: r2(ch.vsFirst.delta), since: ch.vsFirst.measuredAt, weighInsAveraged: ch.vsFirst.count } : null,
     })),
   };
 }
@@ -448,7 +449,7 @@ export function registerTools(server: McpServer, auth: AuthInfo | undefined, col
       const now = Date.now();
       return {
         latestWeighIn: presentWeighIn(ctx.profile, measurements[0]!),
-        latestFullWeighInReport: presentReport(ctx.profile, full, measurements),
+        latestFullWeighInReport: presentReport(ctx.profile, full, measurements, ctx.user.timeZone ?? DEFAULT_TIME_ZONE),
         realWeight: trend ? { trendKg: r2(trend.trendKg), perWeekKg: r2(trend.perWeekKg) } : null,
         last30Days: periodReport(ctx.profile, measurements, 30, now),
         last90Days: periodReport(ctx.profile, measurements, 90, now),
@@ -494,7 +495,7 @@ export function registerTools(server: McpServer, auth: AuthInfo | undefined, col
       const all = await measurementsOf(ctx);
       const m = all.find((x) => x.id === args.id);
       if (!m) throw new ToolProblem("No weigh-in with that id.");
-      return presentReport(ctx.profile, m, all);
+      return presentReport(ctx.profile, m, all, ctx.user.timeZone ?? DEFAULT_TIME_ZONE);
     },
   );
 
