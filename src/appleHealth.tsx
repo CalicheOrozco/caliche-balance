@@ -919,7 +919,7 @@ export function BodySignalsCard({ connected, strongOnly = false }: { connected: 
     const { nights, recent } = signalsReadiness(days, today);
     const state = nights < MIN_BASELINE ? tf("signals.learning", { n: nights, of: MIN_BASELINE }) : recent ? t("signals.normal") : t("signals.stale");
     return (
-      <Card className="flex flex-col gap-1">
+      <Card id="body-signals" className="flex flex-col gap-1">
         <p className="flex items-center gap-2 text-[15px] font-extrabold">
           <FiHeart className={nights >= MIN_BASELINE && recent ? "text-good-text" : "text-muted"} aria-hidden /> {t("signals.name")}
         </p>
@@ -931,7 +931,7 @@ export function BodySignalsCard({ connected, strongOnly = false }: { connected: 
   const strong = alert.level === "alert";
   const night = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(locale, { weekday: "short", day: "numeric" });
   return (
-    <div role="status" className={`rounded-3xl p-4 ${strong ? "bg-bad-soft text-bad-text" : "bg-warn-soft text-warn-text"}`}>
+    <div id={strongOnly ? undefined : "body-signals"} role="status" className={`rounded-3xl p-4 ${strong ? "bg-bad-soft text-bad-text" : "bg-warn-soft text-warn-text"}`}>
       <p className="flex items-center gap-2 text-[15px] font-extrabold">
         <FiAlertCircle aria-hidden /> {strong ? t("signals.title") : t("signals.watchTitle")}
       </p>

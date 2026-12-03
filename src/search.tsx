@@ -63,6 +63,7 @@ const HEALTH_WORDS: Partial<Record<string, string>> = {
   hrvMs: "hrv variabilidad corazon heart recuperacion",
   bloodOxygenPct: "oxigeno spo2 saturacion",
   respiratoryRate: "respiracion breathing",
+  wristTempC: "temperatura temperature fiebre fever muñeca wrist",
 };
 
 function staticEntries(lang: "es" | "en"): SearchEntry[] {
@@ -73,6 +74,7 @@ function staticEntries(lang: "es" | "en"): SearchEntry[] {
   };
   const health: Static[] = [
     { id: "sleep", kind: "health", names: "sleepTitle", to: "/actividad", scrollTo: "sleep", words: "sleep sueno dormir dormi fases rem profundo deep noche night" },
+    { id: "body-signals", kind: "health", names: "signals.name", to: "/actividad", scrollTo: "body-signals", words: "alerta alert enfermo enfermedad sick illness gripa resfriado cold fiebre fever infeccion senales signals" },
     { id: "total-kcal", kind: "health", names: "ahTotalKcal", to: "/actividad", scrollTo: "metric-totalKcal", words: "calorias calories gasto quemadas burned" },
     ...HEALTH_METRICS.map((m): Static => ({ id: `metric-${m}`, kind: "health", names: `ahMetric.${m}` as MessageKey, to: "/actividad", scrollTo: `metric-${m}`, words: HEALTH_WORDS[m] })),
   ];
