@@ -269,3 +269,15 @@ export function dayTotals(day: Pick<RoutineDay, "items">, exercises: Map<string,
 export function dayId(): string {
   return Math.random().toString(36).slice(2, 10).padEnd(8, "0");
 }
+
+/**
+ * The training day to open the Gym at: today's (1 Monday ... 7 Sunday), or on a rest day the next
+ * one in the week. Null when no day has a weekday.
+ */
+export function dayToShow(days: { id: string; weekday: number | null }[], today: number): { id: string; isToday: boolean } | null {
+  const fixed = days.filter((d) => d.weekday !== null);
+  if (fixed.length === 0) return null;
+  const ahead = (d: { weekday: number | null }) => (d.weekday! - today + 7) % 7;
+  const next = [...fixed].sort((a, b) => ahead(a) - ahead(b))[0]!;
+  return { id: next.id, isToday: next.weekday === today };
+}

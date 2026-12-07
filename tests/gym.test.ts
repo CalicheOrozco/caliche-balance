@@ -4,7 +4,7 @@ import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../server/app.ts";
 import { collections, ensureIndexes } from "../server/db.ts";
-import { dayTotals, itemKcal, itemMinutes, zoneOf } from "../shared/gym.ts";
+import { dayToShow, dayTotals, itemKcal, itemMinutes, zoneOf } from "../shared/gym.ts";
 
 let mongo: MongoMemoryServer;
 let client: MongoClient;
@@ -209,5 +209,21 @@ describe("gym sessions from Apple Health", () => {
     expect((await agent.delete(`/api/gym/workouts/${monday.id}`)).status).toBe(204);
     expect((await send([warmUp, strength])).body.workouts).toEqual([]);
     expect((await agent.get("/api/gym")).body.workouts).toHaveLength(3);
+  });
+});
+
+describe("the Gym opens at today's training", () => {
+  const days = [
+    { id: "lun", weekday: 1 },
+    { id: "mie", weekday: 3 },
+    { id: "vie", weekday: 5 },
+    { id: "extra", weekday: null },
+  ];
+  it("picks today's day, or the next one on a rest day", () => {
+    expect(dayToShow(days, 3)).toEqual({ id: "mie", isToday: true });
+    expect(dayToShow(days, 4)).toEqual({ id: "vie", isToday: false });
+    // Saturday: the week starts again on Monday.
+    expect(dayToShow(days, 6)).toEqual({ id: "lun", isToday: false });
+    expect(dayToShow([{ id: "a", weekday: null }], 3)).toBeNull();
   });
 });

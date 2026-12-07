@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, type ReactNode, useMemo, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from "react";
 import { FiCheck, FiChevronDown, FiChevronRight, FiEdit2, FiInfo, FiPlus, FiTrash2, FiX } from "react-icons/fi";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import {
+  dayToShow,
   dayTotals,
   DEFAULT_MET,
   EXERCISE_KINDS,
@@ -285,15 +286,31 @@ function DayView({ routine, gym, byId, onLog }: { routine: RoutineDto; gym: GymD
   const f = useFormat();
   const weekday = useWeekday();
   const since = weekStart();
+  const location = useLocation();
+  const target = dayToShow(routine.days, ((new Date().getDay() + 6) % 7) + 1);
+  // Opening the Gym goes straight to today's training (unless the search is taking you elsewhere).
+  useEffect(() => {
+    if (!target || (location.state as { scrollTo?: string } | null)?.scrollTo) return;
+    document.getElementById(`gym-day-${target.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    // Only when the page opens, not each time the routine refreshes.
+  }, []);
   return routine.days.map((day) => {
     const totals = dayTotals(day, byId, gym.bodyKg);
     // Done this week: logged by hand, by Claude, or recorded by the Apple Watch.
     const done = gym.workouts.find((w) => w.routineId === routine.id && w.dayId === day.id && w.date >= since);
+    const marked = target?.id === day.id;
     return (
-      <div key={day.id} className="flex flex-col gap-2">
+      <div key={day.id} id={`gym-day-${day.id}`} className="flex scroll-mt-4 flex-col gap-2">
         <div className="flex items-end justify-between gap-3 px-1">
           <span className="flex min-w-0 flex-col">
-            {day.weekday && <span className="text-xs font-bold text-brand-text first-letter:uppercase">{weekday(day.weekday)}</span>}
+            {(day.weekday || marked) && (
+              <span className="flex items-center gap-1.5">
+                {day.weekday && <span className="text-xs font-bold text-brand-text first-letter:uppercase">{weekday(day.weekday)}</span>}
+                {marked && (
+                  <span className="rounded-full bg-brand px-2 py-px text-[11px] font-extrabold text-brand-ink">{t(target.isToday ? "gym.today" : "gym.next")}</span>
+                )}
+              </span>
+            )}
             <span className="text-[17px] leading-5 font-extrabold">{day.name}</span>
             <span className="text-xs font-semibold text-muted">
               {totals.kcal === null
