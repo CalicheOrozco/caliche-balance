@@ -686,16 +686,15 @@ function SleepScoreParts({ score }: { score: SleepScore }) {
   const x = score.facts;
   const read: Record<SleepPart, string> = {
     duration: hoursText(x.asleepMin),
-    stages: x.deepPct !== null && x.remPct !== null ? tf("sleepScoreStages", { deep: f.number(x.deepPct, 0), rem: f.number(x.remPct, 0) }) : "-",
-    continuity: [
+    regularity: x.bedtimeOffMin !== null ? tf("sleepScoreBedtime", { min: f.number(x.bedtimeOffMin, 0) }) : "-",
+    interruptions: [
       x.awakeMin !== null ? tf("sleepScoreAwake", { min: f.number(x.awakeMin, 0) }) : null,
       x.awakenings === 1 ? t("sleepAwakeningsOne") : tf("sleepAwakenings", { n: x.awakenings }),
-      x.efficiencyPct !== null ? tf("sleepScoreEfficiency", { pct: f.number(x.efficiencyPct, 0) }) : null,
     ]
       .filter(Boolean)
       .join(" · "),
-    regularity: x.bedtimeOffMin !== null ? tf("sleepScoreBedtime", { min: f.number(x.bedtimeOffMin, 0) }) : "-",
   };
+  const stages = x.deepPct !== null && x.remPct !== null ? tf("sleepScoreStages", { deep: f.number(x.deepPct, 0), rem: f.number(x.remPct, 0) }) : null;
   return (
     <details className="group">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-bold text-brand-text [&::-webkit-details-marker]:hidden">
@@ -716,6 +715,7 @@ function SleepScoreParts({ score }: { score: SleepScore }) {
           </li>
         ))}
       </ul>
+      {stages && <p className="mt-3 text-[13px] font-bold text-ink-2">{tf("sleepScoreStagesInfo", { stages })}</p>}
       <p className="mt-3 text-[13px] font-semibold text-muted">{t("sleepScoreNote")}</p>
     </details>
   );

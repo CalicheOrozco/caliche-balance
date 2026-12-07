@@ -270,19 +270,29 @@ describe("sleepScoreOf", () => {
     const before = [night(), night(), night()];
     const s = sleepScoreOf(night(), before, tz)!;
     expect(s.score).toBe(100);
-    expect(s.parts.map((p) => p.part)).toEqual(["duration", "stages", "continuity", "regularity"]);
+    expect(s.parts.map((p) => p.part)).toEqual(["duration", "regularity", "interruptions"]);
+    expect(s.parts.map((p) => p.weight)).toEqual([0.5, 0.3, 0.2]);
     expect(s.facts).toMatchObject({ deepPct: 15.625, efficiencyPct: 96, bedtimeOffMin: 0 });
   });
 
+  it("does not score stages, nor the few short awakenings the watch records", () => {
+    // Little deep sleep, 3 short awakenings and time in bed before falling asleep: still a good night.
+    const s = sleepScoreOf(night({ deepMin: 30, remMin: 70, awakeMin: 15, awakenings: 3, inBedMin: 560 }), [night(), night(), night()], tz)!;
+    expect(s.score).toBe(100);
+    expect(s.facts.deepPct).toBe(6.25);
+  });
+
   it("takes points off short, broken, late nights, and leaves out what it cannot know", () => {
-    // 5.5 h, 40 min awake, 3 awakenings, 2 hours past the usual time, no stages (no Apple Watch).
+    // 5.5 h, 40 min awake, 3 awakenings, 2 hours past the usual time.
     const usual = [night(), night(), night()];
-    const s = sleepScoreOf(night({ asleepMin: 330, inBedMin: 420, deepMin: null, remMin: null, awakeMin: 40, awakenings: 3, start: "2026-10-20T05:30:00Z" }), usual, tz)!;
-    expect(s.parts.map((p) => p.part)).toEqual(["duration", "continuity", "regularity"]);
+    const s = sleepScoreOf(night({ asleepMin: 330, inBedMin: 420, awakeMin: 40, awakenings: 3, start: "2026-10-20T05:30:00Z" }), usual, tz)!;
     expect(s.parts.find((p) => p.part === "duration")!.score).toBe(50);
-    expect(s.parts.find((p) => p.part === "regularity")!.score).toBe(0);
-    // Duration 50, continuity about 37, regularity 0, re-weighted without stages.
-    expect(s.score).toBe(40);
+    expect(s.parts.find((p) => p.part === "regularity")!.score).toBe(40);
+    // Duration 50 (x 0.5), bedtime 40 (x 0.3), interruptions about 86 (x 0.2).
+    expect(s.score).toBe(54);
+    // Only the last 13 nights make the usual bedtime.
+    const old = Array.from({ length: 10 }, () => night({ start: "2026-10-20T05:30:00Z" }));
+    expect(sleepScoreOf(night({ start: "2026-10-20T05:30:00Z" }), [...old, ...Array.from({ length: 13 }, () => night())], tz)!.facts.bedtimeOffMin).toBe(120);
     // Without nights before, regularity does not count.
     expect(sleepScoreOf(night(), [], tz)!.parts.map((p) => p.part)).not.toContain("regularity");
   });
