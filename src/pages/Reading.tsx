@@ -8,7 +8,8 @@ import { type Change, type ReadingReport, type ReportItem, readingReport, recent
 import { healthyWeightRange, type Status } from "../../shared/reference.ts";
 import { CM_PER_IN, fromKilograms, type MeasurementDto, NOTE_MAX_LENGTH, type ProfileDto } from "../../shared/schemas.ts";
 import { scoreOf } from "../../shared/score.ts";
-import { api } from "../api.ts";
+import { tapeWaists } from "../../shared/bodyMeasures.ts";
+import { api, useBodyMeasures } from "../api.ts";
 import { backFromReading } from "../backTo.ts";
 import { convertWaist, useWaistUnit, WaistUnitToggle } from "../units.tsx";
 import { useAdvice } from "../advice.ts";
@@ -137,6 +138,7 @@ export function ReadingPage({ profile, measurements }: { profile: ProfileDto; me
   const unit = profile.unit;
   const [waistUnit, setWaistUnit] = useWaistUnit(unit);
 
+  const tape = useBodyMeasures().data ?? [];
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["measurements"] });
   const leave = () => {
     navigate(back.to, { replace: true });
@@ -163,7 +165,7 @@ export function ReadingPage({ profile, measurements }: { profile: ProfileDto; me
     );
   }
 
-  const report = readingReport(profile, reading, measurements);
+  const report = readingReport(profile, reading, measurements, tapeWaists(tape));
   const changes = recentChanges(profile, reading, measurements);
   const older = measurements[index + 1];
   const newer = measurements[index - 1];

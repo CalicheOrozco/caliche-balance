@@ -9,7 +9,8 @@ import { Controls } from "./Controls.tsx";
 import { DumbbellIcon, ForkKnifeIcon, ScaleIcon } from "./icons.tsx";
 import { useOnline } from "./offline.ts";
 import { type MessageKey, useI18n } from "./i18n.tsx";
-import { AddPage } from "./pages/Add.tsx";
+import { AddPage, EditMeasuresPage } from "./pages/Add.tsx";
+import { MeasuresPage } from "./pages/Measures.tsx";
 import { AuthPage } from "./pages/Auth.tsx";
 import { BodyPage } from "./pages/Body.tsx";
 import { HomePage } from "./pages/Home.tsx";
@@ -56,7 +57,7 @@ const TABS: Tab[] = [
 ];
 
 /** Pages opened from somewhere else: they have a way back instead of the tab bar. */
-const PUSHED = ["/agregar", "/medicion/", "/yo", "/ajustes", "/actividad/pasos", "/ejercicio/", "/consejos", "/historial", "/estudios/", "/comida/receta", "/comida/plan"];
+const PUSHED = ["/agregar", "/medidas/", "/medicion/", "/yo", "/ajustes", "/actividad/pasos", "/ejercicio/", "/consejos", "/historial", "/estudios/", "/comida/receta", "/comida/plan"];
 
 function TabLink({ tab }: { tab: Tab }) {
   const { t } = useI18n();
@@ -269,6 +270,8 @@ function SignedIn({ user }: { user: UserDto }) {
           <Route path="/yo" element={<MePage profile={profile} measurements={list} goals={user.goals} />} />
           <Route path="/medicion/:id" element={<ReadingPage profile={profile} measurements={list} />} />
           <Route path="/agregar" element={<AddPage profile={profile} />} />
+          <Route path="/cuerpo/medidas" element={<MeasuresPage profile={profile} measurements={list} />} />
+          <Route path="/medidas/:id" element={<EditMeasuresPage profile={profile} />} />
           <Route path="/ajustes" element={<SettingsPage user={user} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -11,7 +11,7 @@ import { ageAt, assess, basalMetabolicRate, bmi, bodyFatBands, healthyWeightRang
 import { CM_PER_IN, fromKilograms, type GoalsDto, type MeasurementDto, type ProfileDto } from "../../shared/schemas.ts";
 import { scoreOf } from "../../shared/score.ts";
 import { assessWaist, WHTR_BANDS } from "../../shared/waist.ts";
-import { api, useMe } from "../api.ts";
+import { api, useBodyMeasures, useMe } from "../api.ts";
 import { useCompareXiaomi } from "../compare.ts";
 import { MedalIcon } from "../icons.tsx";
 import { type MessageKey, useI18n } from "../i18n.tsx";
@@ -229,7 +229,13 @@ function WaistCard({ profile, measurements }: { profile: ProfileDto; measurement
   const [inputUnit, setInputUnit] = useWaistUnit(profile.unit);
   const [value, setValue] = useState("");
   const [editing, setEditing] = useState(false);
-  const withWaist = measurements.find((m) => m.waistCm !== null);
+  // Waists from weigh-ins and from records of measures, newest first.
+  const tape = useBodyMeasures().data ?? [];
+  const waists: WaistEntry[] = [
+    ...measurements.filter((m) => m.waistCm !== null).map((m) => ({ id: m.id, measuredAt: m.measuredAt, waistCm: m.waistCm!, to: `/medicion/${m.id}` })),
+    ...tape.filter((m) => m.waistCm !== null).map((m) => ({ id: m.id, measuredAt: m.measuredAt, waistCm: m.waistCm!, to: `/medidas/${m.id}` })),
+  ].sort((a, b) => Date.parse(b.measuredAt) - Date.parse(a.measuredAt));
+  const withWaist = waists[0];
   const latest = measurements[0]!;
   const save = useMutation({
     mutationFn: () => api.setWaist(latest.id, value, inputUnit),
@@ -311,18 +317,25 @@ function WaistCard({ profile, measurements }: { profile: ProfileDto; measurement
         </>
       )}
       {save.error && <p className="text-sm font-semibold text-bad-text">{te(save.error)}</p>}
-      <WaistHistory profile={profile} measurements={measurements} />
+      <WaistHistory profile={profile} waists={waists} />
       <p className="text-xs font-semibold text-muted">{t("waistSources")}</p>
     </Card>
   );
 }
 
 /** Every waist measured, newest first, with the change from the one before; each opens its weigh-in. */
-function WaistHistory({ profile, measurements }: { profile: ProfileDto; measurements: MeasurementDto[] }) {
+interface WaistEntry {
+  id: string;
+  measuredAt: string;
+  waistCm: number;
+  /** The weigh-in or the record of measures it belongs to. */
+  to: string;
+}
+
+function WaistHistory({ profile, waists }: { profile: ProfileDto; waists: WaistEntry[] }) {
   const { t, tf, locale } = useI18n();
   const f = useFormat();
   const inches = profile.unit === "lb";
-  const waists = measurements.filter((m) => m.waistCm !== null);
   if (waists.length === 0) return null;
   const value = (cm: number) => (inches ? f.number(cm / CM_PER_IN) : f.number(cm, cm % 1 ? 1 : 0));
   const unit = inches ? "in" : "cm";
@@ -346,7 +359,7 @@ function WaistHistory({ profile, measurements }: { profile: ProfileDto; measurem
         const change = older ? m.waistCm! - older.waistCm! : null;
         const d = new Date(m.measuredAt);
         return (
-          <Link key={m.id} to={`/medicion/${m.id}`} className="flex min-h-14 items-center gap-3 border-t border-line px-4 py-2 text-ink">
+          <Link key={m.id} to={m.to} className="flex min-h-14 items-center gap-3 border-t border-line px-4 py-2 text-ink">
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="text-[15px] font-extrabold">
                 {value(m.waistCm!)} {unit}

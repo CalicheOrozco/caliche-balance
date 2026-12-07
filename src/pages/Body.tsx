@@ -8,7 +8,10 @@ import { scoreOf } from "../../shared/score.ts";
 import { ageAt, type Band, healthyWeightRange, type Status } from "../../shared/reference.ts";
 import { partOfDay, type ReadingReport, type ReportItem, readingReport } from "../../shared/report.ts";
 import { CM_PER_IN, fromKilograms, type MeasurementDto, type ProfileDto } from "../../shared/schemas.ts";
+import { tapeWaists } from "../../shared/bodyMeasures.ts";
+import { useBodyMeasures } from "../api.ts";
 import { type MessageKey, useI18n } from "../i18n.tsx";
+import { MeasuresCard } from "./Measures.tsx";
 import { Avatar, Callout, Card, IconButton, PageHeader, Rings, SectionHeader, STATUS_SOFT, TabPills, useFormat } from "../ui.tsx";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -61,6 +64,7 @@ export function BodyTop({ subtitle, children }: { subtitle?: ReactNode; children
           { to: "/cuerpo", label: t("body.tabSummary") },
           { to: "/cuerpo/tendencias", label: t("body.tabTrends") },
           { to: "/cuerpo/pesadas", label: t("body.tabWeighIns") },
+          { to: "/cuerpo/medidas", label: t("measures.tab") },
           { to: "/cuerpo/estudios", label: t("labs.tab") },
         ]}
       />
@@ -382,6 +386,7 @@ export function BodyPage({ profile, measurements }: { profile: ProfileDto; measu
   const when = useWhen();
   const itemText = useItemText(profile);
   const reading = measurements.find(isFull) ?? measurements[0];
+  const tape = useBodyMeasures().data ?? [];
 
   if (!reading) {
     return (
@@ -398,7 +403,7 @@ export function BodyPage({ profile, measurements }: { profile: ProfileDto; measu
     );
   }
 
-  const report = readingReport(profile, reading, measurements);
+  const report = readingReport(profile, reading, measurements, tapeWaists(tape));
   const comp = report.composition;
   const to = `/medicion/${reading.id}`;
   const watch = report.items.filter((i) => i.band.status !== "good").length;
@@ -457,7 +462,7 @@ export function BodyPage({ profile, measurements }: { profile: ProfileDto; measu
           <MeasureRow key={r.key} id={`measure-${r.key}`} to={to} label={r.label} value={r.value} unit={r.unit} pill={r.pill} status={null} hint={r.hint} />
         ))}
         {!report.waist && (
-          <Link id="measure-waist" to="/agregar" className="flex min-h-16 items-center gap-3 border-t border-line px-4 py-3 text-ink">
+          <Link id="measure-waist" to="/agregar?tipo=medidas" className="flex min-h-16 items-center gap-3 border-t border-line px-4 py-3 text-ink">
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="text-[15px] font-bold">{t("reportItem.waist")}</span>
               <span className="text-xs font-semibold text-muted">{t("body.waistWhy")}</span>
@@ -466,6 +471,8 @@ export function BodyPage({ profile, measurements }: { profile: ProfileDto; measu
           </Link>
         )}
       </Card>
+
+      <MeasuresCard profile={profile} measurements={measurements} />
 
       {fatAge && fatAgeText && (
         <Link to="/yo" className="flex items-center gap-3.5 rounded-3xl border border-line bg-surface p-4 text-ink shadow-card">

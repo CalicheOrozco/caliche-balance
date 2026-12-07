@@ -1,13 +1,15 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type PointerEvent as ReactPointerEvent, useId, useRef, useState } from "react";
 import { FiChevronDown, FiMinus, FiPlus, FiX } from "react-icons/fi";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { CM_PER_IN, fromKilograms, NOTE_MAX_LENGTH, parseDecimal, type ProfileDto, toKilograms } from "../../shared/schemas.ts";
-import { api, useMeasurements } from "../api.ts";
-import { useI18n } from "../i18n.tsx";
+import { BODY_MEASURE_NOTE_MAX, type BodyMeasureDto, fieldOf, MEASURE_KEYS, type MeasureKey, TAPE_KEYS } from "../../shared/bodyMeasures.ts";
+import { api, useBodyMeasures, useMeasurements } from "../api.ts";
+import { type MessageKey, useI18n } from "../i18n.tsx";
+import { formKeys, useMeasureText } from "./Measures.tsx";
 import { convertWaist, convertWeight, useWaistUnit, useWeightUnit, WaistUnitToggle, WeightUnitToggle } from "../units.tsx";
 import { DatePicker } from "../DatePicker.tsx";
-import { Button, Field, Segmented, useFormat } from "../ui.tsx";
+import { BackLink, Button, Field, Segmented, useFormat } from "../ui.tsx";
 
 /** Current local date ("yyyy-MM-dd") and time ("HH:mm"). */
 function nowLocal(): { date: string; time: string } {
@@ -15,6 +17,14 @@ function nowLocal(): { date: string; time: string } {
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   const iso = d.toISOString();
   return { date: iso.slice(0, 10), time: iso.slice(11, 16) };
+}
+
+/** A saved time as the local date and time the form shows. */
+function localOf(iso: string): { date: string; time: string } {
+  const d = new Date(iso);
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  const s = d.toISOString();
+  return { date: s.slice(0, 10), time: s.slice(11, 16) };
 }
 
 const optional = (s: string) => (s.trim() === "" ? null : s);
@@ -306,33 +316,73 @@ function WeighInForm({ profile }: { profile: ProfileDto }) {
   );
 }
 
-/** Adds the waist to the latest weigh-in, the same as the pencil on a weigh-in's detail. */
-function WaistForm({ profile }: { profile: ProfileDto }) {
-  const { t, tf, te } = useI18n();
+/**
+ * One record of measures taken by hand (tape and caliper), with its own date. Only the ones typed
+ * are saved. Also edits a record (`existing`), from Body > Measures.
+ */
+export function MeasuresForm({ profile, existing }: { profile: ProfileDto; existing?: BodyMeasureDto }) {
+  const { t, te } = useI18n();
   const f = useFormat();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const measurements = useMeasurements().data ?? [];
-  const latest = measurements[0];
+  const list = useBodyMeasures().data ?? [];
+  const show = useMeasureText(profile);
   const [unit, setUnit] = useWaistUnit(profile.unit);
-  const lastWaist = measurements.find((m) => m.waistCm !== null)?.waistCm ?? null;
-  const [value, setValue] = useState(() => (lastWaist === null ? "" : (unit === "in" ? lastWaist / CM_PER_IN : lastWaist).toFixed(1)));
+  const startAt = existing ? localOf(existing.measuredAt) : nowLocal();
+  const [date, setDate] = useState(startAt.date);
+  const [time, setTime] = useState(startAt.time);
+  const keys = formKeys(profile, existing);
+  const typed = (key: MeasureKey) => {
+    const v = existing?.[fieldOf(key)];
+    if (v == null) return "";
+    return key === "suprailiac" ? String(v) : (unit === "in" ? v / CM_PER_IN : v).toFixed(1);
+  };
+  const [values, setValues] = useState<Record<MeasureKey, string>>(() => Object.fromEntries(MEASURE_KEYS.map((k) => [k, typed(k)])) as Record<MeasureKey, string>);
+  const [note, setNote] = useState(existing?.note ?? "");
   const [error, setError] = useState<string | null>(null);
+  const set = (key: MeasureKey, value: string) => setValues((v) => ({ ...v, [key]: value }));
+  // The last value of each measure, as a hint of where it was.
+  const last = (key: MeasureKey) => list.find((m) => m.id !== existing?.id && m[fieldOf(key)] !== null)?.[fieldOf(key)] ?? null;
+
   const save = useMutation({
-    mutationFn: () => api.setWaist(latest!.id, value, unit),
+    mutationFn: () => {
+      const input = {
+        measuredAt: new Date(`${date}T${time}`).toISOString(),
+        unit,
+        ...Object.fromEntries(TAPE_KEYS.map((k) => [k, optional(values[k])])),
+        suprailiacMm: optional(values.suprailiac),
+        note: note.trim() || null,
+      };
+      return existing ? api.updateBodyMeasure(existing.id, input) : api.addBodyMeasure(input);
+    },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["measurements"] });
-      navigate("/");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["bodyMeasures"] }),
+        queryClient.invalidateQueries({ queryKey: ["measurements", "achievements"] }),
+      ]);
+      navigate("/cuerpo/medidas");
     },
     onError: (e) => setError(te(e)),
   });
 
-  if (!latest) {
-    return <p className="rounded-3xl border border-line bg-surface p-5 text-[15px] font-semibold text-ink-2">{t("add.waistNeedsWeighIn")}</p>;
-  }
+  const field = (key: MeasureKey) => {
+    const before = last(key);
+    return (
+      <Field
+        key={key}
+        label={`${t(`measure.${key}` as MessageKey)} (${show.unit(key) === "mm" ? "mm" : unit})`}
+        inputMode="decimal"
+        value={values[key]}
+        onChange={(e) => set(key, e.target.value)}
+        placeholder={before === null ? undefined : key === "suprailiac" ? f.number(before, 0) : f.number(unit === "in" ? before / CM_PER_IN : before)}
+        help={t(`measure.how.${key}` as MessageKey)}
+      />
+    );
+  };
+
   return (
     <form
-      id="add-waist"
+      id="add-measures"
       className="flex flex-col gap-4.5"
       onSubmit={(e: FormEvent) => {
         e.preventDefault();
@@ -340,29 +390,76 @@ function WaistForm({ profile }: { profile: ProfileDto }) {
         save.mutate();
       }}
     >
-      <div className="flex justify-center">
-        <WaistUnitToggle
-          unit={unit}
-          onChange={(u) => {
-            setValue(convertWaist(value, unit, u));
-            setUnit(u);
-          }}
-        />
+      <div className="grid grid-cols-2 gap-2.5">
+        <DatePicker label={t("measuredAt")} value={date} onChange={setDate} maxDate={new Date()} required />
+        <Field label={t("time")} type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
       </div>
-      <ValueDial
-        id="add-waist-value"
-        label={t("waist")}
-        value={value}
-        onChange={setValue}
-        unit={unit}
-        step={0.5}
-        digits={1}
-        hint={tf("add.waistGoesTo", { when: f.dateTime(latest.measuredAt), weight: f.weight(latest.weightKg, profile.unit) })}
-      />
-      <p className="px-1 text-[13px] leading-4.75 font-semibold text-muted">{t("waistHowTo")}</p>
+      <p className="px-1 text-[13px] leading-4.75 font-semibold text-muted">{t("measures.onlyWhat")}</p>
+      <section className="flex flex-col gap-3.5 rounded-3xl border border-line bg-surface p-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[15px] font-extrabold">{t("measures.tape")}</h2>
+          <WaistUnitToggle
+            unit={unit}
+            onChange={(u) => {
+              // Everything already typed moves to the new unit, so nothing is saved in the wrong one.
+              setValues((v) => ({ ...v, ...Object.fromEntries(TAPE_KEYS.map((k) => [k, convertWaist(v[k], unit, u)])) }));
+              setUnit(u);
+            }}
+          />
+        </div>
+        {keys.map(field)}
+      </section>
+      <section className="flex flex-col gap-3.5 rounded-3xl border border-line bg-surface p-4">
+        <h2 className="text-[15px] font-extrabold">{t("measures.caliper")}</h2>
+        {field("suprailiac")}
+      </section>
+      <Field label={t("measures.note")} value={note} maxLength={BODY_MEASURE_NOTE_MAX} onChange={(e) => setNote(e.target.value)} />
       <ErrorText text={error} />
-      <SaveBar form="add-waist" label={t("add.saveWaist")} disabled={save.isPending || !(readNumber(value) > 0)} />
+      <SaveBar form="add-measures" label={t(existing ? "measures.saveChanges" : "measures.save")} disabled={save.isPending} />
     </form>
+  );
+}
+
+/** Body > Measures > a record: change it or delete it. */
+export function EditMeasuresPage({ profile }: { profile: ProfileDto }) {
+  const { t } = useI18n();
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const query = useBodyMeasures();
+  const existing = query.data?.find((m) => m.id === id);
+  const remove = useMutation({
+    mutationFn: () => api.deleteBodyMeasure(id!),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["bodyMeasures"] }),
+        queryClient.invalidateQueries({ queryKey: ["measurements", "achievements"] }),
+      ]);
+      navigate("/cuerpo/medidas", { replace: true });
+    },
+  });
+  return (
+    <div className="flex flex-col gap-4.5 pb-28">
+      <BackLink to="/cuerpo/medidas" label={t("measures.title")} />
+      <h1 className="mx-1 text-[28px] leading-8.5 font-extrabold tracking-[-0.02em]">{t("measures.editTitle")}</h1>
+      {existing ? (
+        <>
+          <MeasuresForm key={existing.id} profile={profile} existing={existing} />
+          <Button
+            variant="dangerText"
+            className="self-center"
+            disabled={remove.isPending}
+            onClick={() => {
+              if (confirm(t("measures.deleteConfirm"))) remove.mutate();
+            }}
+          >
+            {t("measures.delete")}
+          </Button>
+        </>
+      ) : (
+        !query.isPending && <p className="rounded-3xl border border-line bg-surface p-5 text-center font-semibold text-ink-2">{t("measures.notFound")}</p>
+      )}
+    </div>
   );
 }
 
@@ -428,7 +525,9 @@ function NoteForm({ profile }: { profile: ProfileDto }) {
 
 export function AddPage({ profile }: { profile: ProfileDto }) {
   const { t } = useI18n();
-  const [kind, setKind] = useState<"weighIn" | "waist" | "note">("weighIn");
+  // "?tipo=medidas" opens the measures, from Body's cards.
+  const [params] = useSearchParams();
+  const [kind, setKind] = useState<"weighIn" | "measures" | "note">(() => (params.get("tipo") === "medidas" ? "measures" : "weighIn"));
   return (
     <div className="flex flex-col gap-4.5 pb-28">
       <div className="flex items-center justify-between">
@@ -448,11 +547,11 @@ export function AddPage({ profile }: { profile: ProfileDto }) {
         onChange={setKind}
         options={[
           { value: "weighIn", label: t("add.tabWeighIn") },
-          { value: "waist", label: t("waist") },
+          { value: "measures", label: t("measures.tab") },
           { value: "note", label: t("add.tabNote") },
         ]}
       />
-      {kind === "weighIn" ? <WeighInForm profile={profile} /> : kind === "waist" ? <WaistForm profile={profile} /> : <NoteForm profile={profile} />}
+      {kind === "weighIn" ? <WeighInForm profile={profile} /> : kind === "measures" ? <MeasuresForm profile={profile} /> : <NoteForm profile={profile} />}
     </div>
   );
 }

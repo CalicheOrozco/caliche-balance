@@ -10,6 +10,7 @@ import { adviceCopy } from "./copy/advice.ts";
 import { labsCopy } from "./copy/labs.ts";
 import { meCopy } from "./copy/me.ts";
 import { searchCopy } from "./copy/search.ts";
+import { measuresCopy } from "./copy/measures.ts";
 import { shellCopy } from "./copy/shell.ts";
 
 export type Language = "es" | "en";
@@ -847,7 +848,7 @@ const baseEs = {
  * Text added with the 2026 redesign lives in src/copy, one file per area of the app, each with
  * both languages side by side.
  */
-const es = { ...baseEs, ...shellCopy.es, ...homeCopy.es, ...bodyCopy.es, ...activityCopy.es, ...meCopy.es, ...labsCopy.es, ...foodCopy.es, ...dietCopy.es, ...gymCopy.es, ...adviceCopy.es, ...searchCopy.es };
+const es = { ...baseEs, ...shellCopy.es, ...homeCopy.es, ...bodyCopy.es, ...activityCopy.es, ...meCopy.es, ...labsCopy.es, ...foodCopy.es, ...dietCopy.es, ...gymCopy.es, ...adviceCopy.es, ...searchCopy.es, ...measuresCopy.es };
 
 type Messages = typeof es;
 export type MessageKey = { [K in keyof Messages]: Messages[K] extends string ? K : never }[keyof Messages];
@@ -1665,7 +1666,7 @@ const baseEn: typeof baseEs = {
   appVersionLocal: "App version: local (development, with your current changes)",
 };
 
-const en: Messages = { ...baseEn, ...shellCopy.en, ...homeCopy.en, ...bodyCopy.en, ...activityCopy.en, ...meCopy.en, ...labsCopy.en, ...foodCopy.en, ...dietCopy.en, ...gymCopy.en, ...adviceCopy.en, ...searchCopy.en };
+const en: Messages = { ...baseEn, ...shellCopy.en, ...homeCopy.en, ...bodyCopy.en, ...activityCopy.en, ...meCopy.en, ...labsCopy.en, ...foodCopy.en, ...dietCopy.en, ...gymCopy.en, ...adviceCopy.en, ...searchCopy.en, ...measuresCopy.en };
 
 const messages: Record<Language, Messages> = { es, en };
 

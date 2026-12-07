@@ -115,8 +115,17 @@ describe("Claude connector (MCP)", () => {
     // The weigh-in is the app's own: it shows up in the app's API.
     expect((await agent.get("/api/measurements")).body[0].note).toBe("Cena tarde");
 
+    // Tape and caliper: a record of its own, with the body fat it gives next to the scale's.
+    const tape = await tool(access, "add_body_measures", { measuredAt: "2026-11-08T08:00:00-04:00", waist: 95, neck: 40, arm: 36, suprailiacMm: 20 });
+    expect(tape.isError).toBe(false);
+    expect(tape.data).toMatchObject({ waistCm: 95, neckCm: 40, armCm: 36, suprailiacMm: 20, source: "claude", bodyFatEstimates: { usNavyPct: expect.any(Number), caliperPct: 21.0 } });
+    expect((await agent.get("/api/body-measures")).body).toHaveLength(1);
+
     const summary = await tool(access, "get_body_summary");
     expect(summary.data.latestFullWeighInReport.rated.map((r: { measure: string }) => r.measure)).toContain("bmi");
+    expect(summary.data.tapeAndCaliper.bodyFat).toMatchObject({ scalePct: 30.8, caliper: { pct: 21.0 } });
+    expect((await tool(access, "list_body_measures")).data.records[0].id).toBe(tape.data.id);
+    expect((await tool(access, "delete_body_measures", { id: tape.data.id })).data).toEqual({ deleted: tape.data.id });
 
     const goals = await tool(access, "set_goals", { weight: { value: 90, unit: "kg" } });
     expect(goals.data.weight.targetKg).toBe(90);

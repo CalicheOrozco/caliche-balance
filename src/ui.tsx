@@ -1,4 +1,4 @@
-import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, useEffect, useId, useState } from "react";
+import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { IconType } from "react-icons";
 import { FiAlertOctagon, FiAlertTriangle, FiArrowDown, FiArrowUp, FiCheck, FiChevronLeft, FiChevronRight, FiEye, FiEyeOff, FiX } from "react-icons/fi";
 import { Link, NavLink } from "react-router";
@@ -175,15 +175,22 @@ export function Segmented<T extends string>({
 
 /** The same pills as Segmented, but each one is a link to a page (Body's Summary, Trends, Weigh-ins). */
 export function TabPills({ label, tabs }: { label: string; tabs: { to: string; label: string }[] }) {
+  const nav = useRef<HTMLElement>(null);
+  // The open tab is always in view, also when it is one of the last.
+  useEffect(() => {
+    const active = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (active && nav.current) nav.current.scrollLeft = active.offsetLeft - (nav.current.clientWidth - active.offsetWidth) / 2;
+  });
   return (
-    <nav aria-label={label} className="flex rounded-2xl bg-surface-2 p-1">
+    // Scrolls sideways when the tabs do not fit (Body has five), each as wide as its name.
+    <nav ref={nav} aria-label={label} className="flex overflow-x-auto rounded-2xl bg-surface-2 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {tabs.map((tab) => (
         <NavLink
           key={tab.to}
           to={tab.to}
           end
           replace
-          className={({ isActive }) => `flex h-9.5 min-w-0 flex-1 items-center justify-center rounded-xl text-sm transition ${isActive ? PILL_ON : PILL_OFF}`}
+          className={({ isActive }) => `flex h-9.5 flex-1 shrink-0 items-center justify-center rounded-xl px-2.5 text-sm whitespace-nowrap transition ${isActive ? PILL_ON : PILL_OFF}`}
         >
           {tab.label}
         </NavLink>

@@ -18,6 +18,8 @@ import { periodReport, trendNow, weightTrend } from "../../shared/trend.ts";
 import { labsCopy } from "../../src/copy/labs.ts";
 import { achievementsFor, DEFAULT_TIME_ZONE } from "../achievementCheck.ts";
 import { bodyAlertFor } from "../bodySignals.ts";
+import { listBodyMeasures, saveBodyMeasure, toBodyMeasureDto } from "../bodyMeasures.ts";
+import { BODY_MEASURE_NOTE_MAX, type BodyMeasureDto, estimatesOf, latestMeasures, tapeWaists } from "../../shared/bodyMeasures.ts";
 import { toHealthDayDto } from "../appleHealthRoutes.ts";
 import type { Collections, LabStudyDoc, UserDoc } from "../db.ts";
 import { toMeasurementDto } from "../http.ts";
@@ -145,8 +147,8 @@ function presentWeighIn(profile: ProfileDto, m: MeasurementDto) {
 }
 
 /** The full report of one weigh-in: every rated measure with its band, the score, and changes. */
-function presentReport(profile: ProfileDto, m: MeasurementDto, all: MeasurementDto[], timeZone?: string) {
-  const report = readingReport(profile, m, all);
+function presentReport(profile: ProfileDto, m: MeasurementDto, all: MeasurementDto[], timeZone?: string, tape: BodyMeasureDto[] = []) {
+  const report = readingReport(profile, m, all, tapeWaists(tape));
   return {
     ...presentWeighIn(profile, m),
     age: report.age,
@@ -167,6 +169,39 @@ function presentReport(profile: ProfileDto, m: MeasurementDto, all: MeasurementD
       vsMonthAgo: ch.vsMonth ? { delta: r2(ch.vsMonth.delta), since: ch.vsMonth.measuredAt, weighInsAveraged: ch.vsMonth.count } : null,
       vsFirst: ch.vsFirst ? { delta: r2(ch.vsFirst.delta), since: ch.vsFirst.measuredAt, weighInsAveraged: ch.vsFirst.count } : null,
     })),
+  };
+}
+
+async function bodyMeasuresOf(ctx: Context): Promise<BodyMeasureDto[]> {
+  return (await listBodyMeasures(ctx.c, ctx.user._id)).map(toBodyMeasureDto);
+}
+
+/** A record of tape and caliper measures with the two body fat estimates it gives. */
+function presentBodyMeasure(profile: ProfileDto, m: BodyMeasureDto) {
+  const e = estimatesOf(profile, m);
+  return { ...m, bodyFatEstimates: { usNavyPct: e.navy, caliperPct: e.caliper } };
+}
+
+/** The newest value of each measure with its change, and the body fat estimates next to the scale's. */
+function presentMeasuresSummary(profile: ProfileDto, list: BodyMeasureDto[], scaleFatPct: number | null) {
+  if (list.length === 0) return null;
+  const newest = (pick: (e: ReturnType<typeof estimatesOf>) => number | null) => {
+    for (const m of list) {
+      const v = pick(estimatesOf(profile, m));
+      if (v !== null) return { pct: v, measuredAt: m.measuredAt };
+    }
+    return null;
+  };
+  return {
+    latest: latestMeasures(list).map((l) => ({
+      measure: l.key,
+      unit: l.key === "suprailiac" ? "mm" : "cm",
+      value: l.value,
+      measuredAt: l.measuredAt,
+      change: l.previous ? { delta: r1(l.value - l.previous.value), since: l.previous.measuredAt } : null,
+    })),
+    bodyFat: { scalePct: scaleFatPct === null ? null : r1(scaleFatPct), usNavy: newest((e) => e.navy), caliper: newest((e) => e.caliper) },
+    records: list.length,
   };
 }
 
@@ -438,7 +473,7 @@ export function registerTools(server: McpServer, auth: AuthInfo | undefined, col
     {
       title: "Body summary",
       description:
-        "Where the person stands today: the latest weigh-in with its full report (body fat, BMI, muscle and waist rated with North American ranges, Caliche score, metabolic age), real weight (smoothed trend) and weekly pace, healthy weight range, and averages of the last 30 and 90 days against the periods before them.",
+        "Where the person stands today: the latest weigh-in with its full report (body fat, BMI, muscle and waist rated with North American ranges, Caliche score, metabolic age), the latest tape and caliper measures with the US Navy and caliper body fat next to the scale's, real weight (smoothed trend) and weekly pace, healthy weight range, and averages of the last 30 and 90 days against the periods before them.",
       inputSchema: {},
       annotations: READ,
     },
@@ -448,9 +483,11 @@ export function registerTools(server: McpServer, auth: AuthInfo | undefined, col
       const full = measurements.find((m) => m.bodyFatPct !== null || m.impedance !== null) ?? measurements[0]!;
       const trend = trendNow(weightTrend(measurements));
       const now = Date.now();
+      const tape = await bodyMeasuresOf(ctx);
       return {
         latestWeighIn: presentWeighIn(ctx.profile, measurements[0]!),
-        latestFullWeighInReport: presentReport(ctx.profile, full, measurements, ctx.user.timeZone ?? DEFAULT_TIME_ZONE),
+        latestFullWeighInReport: presentReport(ctx.profile, full, measurements, ctx.user.timeZone ?? DEFAULT_TIME_ZONE, tape),
+        tapeAndCaliper: presentMeasuresSummary(ctx.profile, tape, bodyFatOf(ctx.profile, full)?.value ?? null),
         realWeight: trend ? { trendKg: r2(trend.trendKg), perWeekKg: r2(trend.perWeekKg) } : null,
         last30Days: periodReport(ctx.profile, measurements, 30, now),
         last90Days: periodReport(ctx.profile, measurements, 90, now),
@@ -496,7 +533,7 @@ export function registerTools(server: McpServer, auth: AuthInfo | undefined, col
       const all = await measurementsOf(ctx);
       const m = all.find((x) => x.id === args.id);
       if (!m) throw new ToolProblem("No weigh-in with that id.");
-      return presentReport(ctx.profile, m, all, ctx.user.timeZone ?? DEFAULT_TIME_ZONE);
+      return presentReport(ctx.profile, m, all, ctx.user.timeZone ?? DEFAULT_TIME_ZONE, await bodyMeasuresOf(ctx));
     },
   );
 
@@ -768,6 +805,68 @@ export function registerTools(server: McpServer, auth: AuthInfo | undefined, col
     async (args, ctx) => {
       const result = await ctx.c.labStudies.deleteOne({ _id: new ObjectId(args.id), userId: ctx.user._id });
       if (!result.deletedCount) throw new ToolProblem("No lab study with that id.");
+      return { deleted: args.id };
+    },
+  );
+
+  tool(
+    "list_body_measures",
+    {
+      title: "Tape and caliper measures",
+      description:
+        "Records of measures the person took by hand, newest first: waist, neck, chest, arm (right, flexed), thigh (right, thickest part) and hip in cm, and the suprailiac skinfold in mm. Each comes with the US Navy body fat (waist, neck and height; women also hip) and the one-site caliper chart's body fat, to compare with the scale. Also the newest value of each measure with its change.",
+      inputSchema: { limit: z.number().int().min(1).max(1000).optional().describe("Most records to return, default 30") },
+      annotations: READ,
+    },
+    async (args, ctx) => {
+      const list = await bodyMeasuresOf(ctx);
+      const measurements = await measurementsOf(ctx);
+      const full = measurements.find((m) => m.bodyFatPct !== null || m.impedance !== null);
+      return {
+        summary: presentMeasuresSummary(ctx.profile, list, full ? (bodyFatOf(ctx.profile, full)?.value ?? null) : null),
+        records: list.slice(0, args.limit ?? 30).map((m) => presentBodyMeasure(ctx.profile, m)),
+      };
+    },
+  );
+
+  const length = (what: string) => z.number().positive().max(300).optional().describe(`${what}, in the unit given`);
+  tool(
+    "add_body_measures",
+    {
+      title: "Add tape and caliper measures",
+      description:
+        "Saves one record of measures taken by hand; send only the ones the person took (at least one). A waist here counts like a weigh-in's waist (waist-to-height, charts and badges). Returns it with the US Navy and caliper body fat it gives.",
+      inputSchema: {
+        measuredAt: z.string().optional().describe("When they were taken, ISO 8601 with offset; defaults to now"),
+        unit: z.enum(["cm", "in"]).optional().describe("Unit of the tape measures; defaults to cm"),
+        waist: length("Waist at the navel"),
+        neck: length("Neck, just below the Adam's apple"),
+        chest: length("Chest at nipple height, after breathing out"),
+        arm: length("Right arm at mid upper arm, flexed"),
+        thigh: length("Right thigh at its thickest part"),
+        hip: length("Hip at its widest (used for women's US Navy formula)"),
+        suprailiacMm: z.number().min(1).max(80).optional().describe("Suprailiac skinfold with the caliper, mm"),
+        note: z.string().max(BODY_MEASURE_NOTE_MAX).optional(),
+      },
+      annotations: WRITE,
+    },
+    async (args, ctx) => {
+      const saved = await saveBodyMeasure(ctx.c, ctx.user._id, { ...args, measuredAt: args.measuredAt ?? new Date().toISOString(), unit: args.unit ?? "cm" }, "claude");
+      return presentBodyMeasure(ctx.profile, toBodyMeasureDto(saved!));
+    },
+  );
+
+  tool(
+    "delete_body_measures",
+    {
+      title: "Delete a record of measures",
+      description: "Deletes one record of tape and caliper measures for good. Confirm with the person first.",
+      inputSchema: { id: objectId },
+      annotations: DESTROY,
+    },
+    async (args, ctx) => {
+      const result = await ctx.c.bodyMeasures.deleteOne({ _id: new ObjectId(args.id), userId: ctx.user._id });
+      if (!result.deletedCount) throw new ToolProblem("No record of measures with that id.");
       return { deleted: args.id };
     },
   );

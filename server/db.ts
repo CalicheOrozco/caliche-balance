@@ -4,6 +4,7 @@ import type { DietPrefs, Ingredient, PlanAuthor, PlanSlot, RecipeLink } from "..
 import type { FoodSource, Meal, PortionItem } from "../shared/food.ts";
 import type { ExerciseKind, GymPrefs, Muscle, RoutineAuthor, RoutineDay, WorkoutExercise } from "../shared/gym.ts";
 import type { LabResult } from "../shared/labs.ts";
+import type { BodyMeasureValues } from "../shared/bodyMeasures.ts";
 import type { HealthAttempt, HealthMetric, HealthPart, HealthSymptom, SleepSummary } from "../shared/health.ts";
 import type { BodyFatGoal, MaintainGoal, ProfileDto, RewardKind, WeightGoal } from "../shared/schemas.ts";
 
@@ -142,6 +143,16 @@ export interface LabStudyDoc {
   takenAt: string;
   lab: string;
   results: LabResult[];
+  createdAt: Date;
+}
+
+/** One time the person measured with a tape and caliper; circumferences in cm, skinfold in mm. */
+export interface BodyMeasureDoc extends BodyMeasureValues {
+  _id: ObjectId;
+  userId: ObjectId;
+  measuredAt: Date;
+  note: string | null;
+  source: "manual" | "claude";
   createdAt: Date;
 }
 
@@ -334,6 +345,7 @@ export interface Collections {
   pushSubscriptions: Collection<PushSubscriptionDoc>;
   healthDays: Collection<HealthDayDoc>;
   labStudies: Collection<LabStudyDoc>;
+  bodyMeasures: Collection<BodyMeasureDoc>;
   foodEntries: Collection<FoodEntryDoc>;
   recipes: Collection<RecipeDoc>;
   dietPlans: Collection<DietPlanDoc>;
@@ -358,6 +370,7 @@ export function collections(db: Db): Collections {
     pushSubscriptions: db.collection("pushSubscriptions"),
     healthDays: db.collection("healthDays"),
     labStudies: db.collection("labStudies"),
+    bodyMeasures: db.collection("bodyMeasures"),
     foodEntries: db.collection("foodEntries"),
     recipes: db.collection("recipes"),
     dietPlans: db.collection("dietPlans"),
@@ -393,6 +406,7 @@ export async function ensureIndexes(c: Collections): Promise<void> {
     // One row per person per local day; the Shortcut's key is looked up by its hash.
     c.healthDays.createIndex({ userId: 1, date: 1 }, { unique: true }),
     c.labStudies.createIndex({ userId: 1, takenAt: -1 }),
+    c.bodyMeasures.createIndex({ userId: 1, measuredAt: -1 }),
     c.foodEntries.createIndex({ userId: 1, date: -1, time: 1 }),
     c.recipes.createIndex({ userId: 1, updatedAt: -1 }),
     c.dietPlans.createIndex({ userId: 1, createdAt: -1 }),

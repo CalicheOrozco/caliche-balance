@@ -1,3 +1,4 @@
+import type { WaistReading } from "./bodyMeasures.ts";
 import { bodyFatOf, type Composition, compositionOf, MUSCLE_INDEX_STUDIED_FROM_AGE, muscleIndexBands, type ProfileFacts } from "./composition.ts";
 import { ageAt, type Band, bmi, bodyFatBands, healthyWeightRange, type Status, WHO_BMI_BANDS } from "./reference.ts";
 import type { MeasurementDto } from "./schemas.ts";
@@ -51,11 +52,14 @@ function pickBand(value: number, bands: Band[]): Band {
   return bands.find((b) => (b.min === null || value >= b.min) && (b.max === null || value < b.max))!;
 }
 
-/** The reading's own waist, or the newest earlier one still recent enough. */
-export function waistFor(reading: MeasurementDto, all: MeasurementDto[]): WaistUsed | null {
+/**
+ * The reading's own waist, or the newest earlier one still recent enough, from a weigh-in or from
+ * a record of measures (`tape`).
+ */
+export function waistFor(reading: MeasurementDto, all: WaistReading[], tape: WaistReading[] = []): WaistUsed | null {
   if (reading.waistCm !== null) return { cm: reading.waistCm, measuredAt: reading.measuredAt };
   const at = new Date(reading.measuredAt).getTime();
-  const earlier = all
+  const earlier = [...all, ...tape]
     .filter((m) => m.waistCm !== null && new Date(m.measuredAt).getTime() <= at && at - new Date(m.measuredAt).getTime() <= WAIST_VALID_DAYS * DAY)
     .sort((a, b) => new Date(b.measuredAt).getTime() - new Date(a.measuredAt).getTime())[0];
   return earlier ? { cm: earlier.waistCm!, measuredAt: earlier.measuredAt } : null;
@@ -63,7 +67,7 @@ export function waistFor(reading: MeasurementDto, all: MeasurementDto[]): WaistU
 
 const STATUS_ORDER: Status[] = ["bad", "warn", "good"];
 
-export function readingReport(profile: ProfileFacts, reading: MeasurementDto, all: MeasurementDto[]): ReadingReport {
+export function readingReport(profile: ProfileFacts, reading: MeasurementDto, all: MeasurementDto[], tape: WaistReading[] = []): ReadingReport {
   const age = ageAt(new Date(`${profile.birthDate}T00:00:00Z`), new Date(reading.measuredAt));
   const composition = compositionOf(profile, reading);
   const bodyFat = bodyFatOf(profile, reading);
@@ -98,7 +102,7 @@ export function readingReport(profile: ProfileFacts, reading: MeasurementDto, al
     items.push({ key: "muscleIndex", value: composition.skeletalMuscleIndex, band: pickBand(composition.skeletalMuscleIndex, bands), bands, toHealthy: null });
   }
 
-  const waist = waistFor(reading, all);
+  const waist = waistFor(reading, all, tape);
   if (waist) {
     const ratio = waist.cm / profile.heightCm;
     const band = pickBand(ratio, WHTR_BANDS);

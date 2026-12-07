@@ -11,7 +11,8 @@ import { CM_PER_IN, fromKilograms, type GoalsDto, type MeasurementDto, type Prof
 import { exerciseFatPattern, type HabitPattern, sleepWeightPattern } from "../../shared/patterns.ts";
 import { scoreOf } from "../../shared/score.ts";
 import { weightTrend } from "../../shared/trend.ts";
-import { api, useMe } from "../api.ts";
+import { tapeWaists } from "../../shared/bodyMeasures.ts";
+import { api, useBodyMeasures, useMe } from "../api.ts";
 import { backFromHistory } from "../backTo.ts";
 import { useAdvice } from "../advice.ts";
 import { type LinePoint, LineChartSvg, type Row, type Series, Spark, TrendChart } from "../charts.tsx";
@@ -21,6 +22,7 @@ import { type MessageKey, useI18n } from "../i18n.tsx";
 import { ReportCard, useBestStreak } from "../reports.tsx";
 import { BackLink, Button, Callout, Card, DeltaPill, Segmented, SectionHeader, Switch, signed, useFormat } from "../ui.tsx";
 import { BodyTop, isFull, useCountSince, ExportButton } from "./Body.tsx";
+import { MeasureCharts } from "./Measures.tsx";
 
 type RangeKey = "30" | "90" | "180" | "365" | "all";
 const RANGES: RangeKey[] = ["30", "90", "180", "365", "all"];
@@ -114,6 +116,7 @@ function BodyCharts({ profile, measurements, goals, mode }: Props & { mode: "tre
   const period = usePeriodText(range);
   const subtitle = useCountSince(measurements);
   const back = backFromHistory();
+  const tape = useBodyMeasures().data ?? [];
 
   const cutoff = range === "all" ? -Infinity : Date.now() - Number(range) * DAY;
   const visible = useMemo(() => measurements.filter((m) => new Date(m.measuredAt).getTime() >= cutoff), [measurements, cutoff]);
@@ -177,7 +180,7 @@ function BodyCharts({ profile, measurements, goals, mode }: Props & { mode: "tre
   // What the latest weigh-in means, from the same report as the weigh-in detail page.
   const latest = measurements[0];
   const latestFull = measurements.find(isFull) ?? latest;
-  const report = latestFull ? readingReport(profile, latestFull, measurements) : null;
+  const report = latestFull ? readingReport(profile, latestFull, measurements, tapeWaists(tape)) : null;
   const advice = useAdvice(profile);
   const adviceFor = (key: ReportItemKey) => {
     const item = report?.items.find((i) => i.key === key);
@@ -206,7 +209,18 @@ function BodyCharts({ profile, measurements, goals, mode }: Props & { mode: "tre
         ? tf("bodyAgeUnder", { age: fatAge.age })
         : tf("bodyAgeYears", { age: fatAge.age })
     : null;
-  const waistCount = measurements.filter((m) => m.waistCm !== null).length;
+  const waistCount = measurements.filter((m) => m.waistCm !== null).length + tape.filter((m) => m.waistCm !== null).length;
+  // The waist chart also draws the waists of records of measures.
+  const waistRows = useMemo<Row[]>(
+    () =>
+      [
+        ...rows.map((r) => ({ t: r.t, waist: r.waist ?? null })),
+        ...tape
+          .filter((m) => m.waistCm !== null && Date.parse(m.measuredAt) >= cutoff)
+          .map((m) => ({ t: Date.parse(m.measuredAt), waist: waistUnit === "in" ? m.waistCm! / CM_PER_IN : m.waistCm! })),
+      ].sort((a, b) => a.t - b.t),
+    [rows, tape, cutoff, waistUnit],
+  );
 
   // Weight: the change over the period goes the right way when it heads toward the healthy range.
   const weights = column("weight");
@@ -376,7 +390,7 @@ function BodyCharts({ profile, measurements, goals, mode }: Props & { mode: "tre
         />
         <TrendChart
           title={`${t("waist")} (${waistUnit})`}
-          rows={rows}
+          rows={waistRows}
           series={one("waist", t("waist"))}
           unit={` ${waistUnit}`}
           about={t("about.waist")}
@@ -384,6 +398,7 @@ function BodyCharts({ profile, measurements, goals, mode }: Props & { mode: "tre
           empty={waistCount === 0 ? t("body.waistNone") : waistCount === 1 ? t("now.waistOne") : undefined}
           {...plain}
         />
+        <MeasureCharts profile={profile} measurements={measurements} list={tape} from={cutoff} withWaist={false} />
         {compare && (
           <>
             <SectionHeader title={t("xiaomiOnlyTitle")} />

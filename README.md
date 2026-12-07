@@ -21,6 +21,7 @@ Cada persona tiene su propia cuenta (nombre de usuario y contraseña) y sus dato
 - **Detalle de cada pesada:** con "Ver detalle" en la puntuación o tocando una pesada del Historial: tus medidas agrupadas en fuera de rango, para vigilar y en rango, cada una con su barra, un comentario sencillo y cuánto te falta para el rango saludable; otras medidas, cambios recientes (vs. hace un mes y vs. tu primera pesada, cada uno contra el promedio de una semana de pesadas de la misma parte del día —mañana, tarde o noche—, porque de noche hay más agua y la báscula infla el músculo) y una explicación de cómo salió tu puntuación.
 - **Tú comparado con Norteamérica:** en qué percentil de IMC estás entre adultos de tu sexo y edad en EE. UU. y entre mexicoamericanos (CDC, NHANES 2015-2018).
 - **Composición recalculada con ecuaciones de Norteamérica:** con la impedancia que mide la báscula se recalculan el % de grasa, la masa libre de grasa, el agua corporal, el músculo esquelético y el metabolismo basal, en lugar de usar las fórmulas de Xiaomi. También la masa magra sin minerales (comparable con el "músculo" de Xiaomi) y la proteína (experimental).
+- **Medidas con cinta y plicómetro:** cintura, cuello, pecho, brazo, muslo y el pliegue suprailíaco, cada vez con su fecha (Agregar > Medidas). Cuerpo te muestra la última de cada una y cuánto cambió, y el % de grasa de la fórmula de la Marina y del plicómetro junto al de la báscula; en Cuerpo > Medidas y en Historial ves sus gráficas y puedes editar o borrar cada registro.
 - **Cintura y riesgo visceral:** la báscula no ve la grasa del abdomen, así que puedes anotar tu cintura al agregar una medición a mano o en cualquier pesada que ya exista (Inicio o Historial). Se calcula la relación cintura entre estatura y se compara con los cortes de EE. UU./Canadá y de México.
 - **Edad metabólica:** la edad cuya quema típica en reposo es igual a la tuya, con fórmulas publicadas (Katch-McArdle, medianas de grasa de NHANES y Mifflin-St Jeor), junto a la "edad corporal" de Xiaomi.
 - **Consejos para bajar grasa:** si tu peso o tu grasa están arriba del rango saludable, Inicio te dice cuánto te falta para tu meta (o para el máximo de tu peso saludable), cuántas semanas tomaría a un ritmo seguro y consejos generales con fuente (calorías, proteína, plato, bebidas, fuerza, actividad, sueño y cómo pesarte).
@@ -95,6 +96,27 @@ Todo está en `shared/waist.ts`:
 | Cintura, México | 90 cm (hombres) y 80 cm (mujeres) | NOM-008-SSA3-2017 |
 
 Se mide de pie, con la cinta horizontal justo arriba del hueso de la cadera, al final de una exhalación normal.
+
+### Medidas con cinta y plicómetro
+
+Todo está en `shared/bodyMeasures.ts`. Cada vez que te mides es un registro con su fecha, aparte de las pesadas; mandas solo las medidas que tomaste.
+
+| Medida | Cómo | Para qué |
+|---|---|---|
+| Cintura | Igual que arriba | Cuenta igual que la cintura de una pesada (relación con la estatura, gráfica y logros) y entra a la fórmula de la Marina |
+| Cuello | Debajo de la manzana de Adán | Fórmula de la Marina |
+| Pecho | A la altura de los pezones, después de sacar el aire | Seguimiento |
+| Brazo | Derecho, a la mitad, flexionado | Seguimiento |
+| Muslo | Derecho, en la parte más gruesa | Seguimiento |
+| Cadera | En la parte más ancha (solo se pide a mujeres) | Fórmula de la Marina para mujeres |
+| Suprailíaco (mm) | Con el plicómetro, arriba del hueso de la cadera, en diagonal | Tabla de un sitio |
+
+| Estimación de grasa | Fórmula | Fuente |
+|---|---|---|
+| Marina de EE. UU. | Hombres: 495 / (1.0324 − 0.19077 log(cintura − cuello) + 0.15456 log(estatura)) − 450. Mujeres: 495 / (1.29579 − 0.35004 log(cintura + cadera − cuello) + 0.221 log(estatura)) − 450, en cm | Hodgdon y Beckett 1984 |
+| Plicómetro | Tabla por edad y sexo del pliegue suprailíaco (de 2 a 36 mm; arriba de 36 mm, 0.25 % por mm) | Accu-Measure (AccuFitness) |
+
+Las dos se muestran junto al % de la báscula, para comparar, sin reemplazarlo.
 
 ### Edad metabólica
 
@@ -344,12 +366,12 @@ La app tiene un servidor MCP en `/mcp` para que Claude (claude.ai, las apps de C
 
 | Para | Herramientas |
 |---|---|
-| Leer | `get_profile`, `get_body_summary`, `list_weigh_ins`, `get_weigh_in`, `get_trends`, `list_health_days`, `get_achievements`, `list_lab_studies`, `get_lab_study`, `list_food` |
-| Guardar | `add_weigh_in`, `set_weigh_in_waist`, `set_weigh_in_note`, `set_goals`, `add_lab_study`, `add_health_days`, `add_food`, `update_food_entry` |
+| Leer | `get_profile`, `get_body_summary`, `list_weigh_ins`, `get_weigh_in`, `get_trends`, `list_health_days`, `get_achievements`, `list_lab_studies`, `get_lab_study`, `list_body_measures`, `list_food` |
+| Guardar | `add_weigh_in`, `set_weigh_in_waist`, `set_weigh_in_note`, `set_goals`, `add_lab_study`, `add_body_measures`, `add_health_days`, `add_food`, `update_food_entry` |
 | Dieta | `get_diet`, `get_recipe`, `set_diet_preferences`, `save_recipe`, `set_recipe_favorite`, `delete_recipe`, `create_diet_plan`, `update_diet_plan`, `set_diet_plan_status`, `delete_diet_plan`, `choose_week`, `get_shopping_list` |
 | Gym | `get_gym`, `set_gym_preferences`, `save_exercise`, `delete_exercise`, `create_routine`, `update_routine`, `set_routine_status`, `delete_routine`, `log_workout`, `list_workouts`, `delete_workout` |
 | Consejos | `save_advice`, `list_advice`, `delete_advice` |
-| Borrar | `delete_weigh_in`, `delete_lab_study` (Claude pide confirmación) |
+| Borrar | `delete_weigh_in`, `delete_lab_study`, `delete_body_measures` (Claude pide confirmación) |
 
 Los números son los mismos que muestra la app (grasa con la ecuación de pie a pie, edad metabólica, reporte de cada pesada, evaluación de estudios), porque salen de `shared/`. Lo que Claude guarda pasa por `server/services.ts`, igual que la API de la app, así que revisa metas y logros de la misma forma. Puedes compartirle a Claude el PDF de un estudio y pedirle que lo guarde con `add_lab_study` (sangre, orina y electrocardiograma; con `merge` un ECG se une al estudio del mismo día sin borrar lo demás), y pasarle datos de tu exportación de Apple Salud para que los guarde con `add_health_days` (los mismos datos que manda el Atajo, hasta 400 días por llamada).
 

@@ -11,13 +11,15 @@ export interface Series {
   label: string;
   /** Caliche Balance is solid green; Xiaomi is dashed blue, so the pair differs beyond color. */
   /** Trend is the smoothed "real weight", a long dash in a neutral color so it never reads as Xiaomi. */
-  kind: "caliche" | "xiaomi" | "trend";
+  /** Third is a third estimate of the same measure (the caliper next to the scale and the Navy), dotted amber. */
+  kind: "caliche" | "xiaomi" | "trend" | "third";
 }
 
 export const SERIES_STYLE = {
   caliche: { stroke: "var(--series)", dash: undefined },
   xiaomi: { stroke: "var(--series-2)", dash: "6 4" },
   trend: { stroke: "var(--ink-2)", dash: "10 4" },
+  third: { stroke: "var(--warn)", dash: "2 3" },
 } as const;
 
 /** One measure per chart (never two y-axes). Two series only when they measure the same thing. */
@@ -99,9 +101,9 @@ export function TrendChart({
       <h2 className="text-base font-extrabold">{title}</h2>
       {notes}
       {change && <p className="mt-1 text-sm text-ink-2">{change}</p>}
-      {pair && (
+      {series.length > 1 && (
         <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-2">
-          {pair.map((s) => (
+          {series.map((s) => (
             <li key={s.key} className="flex items-center gap-2">
               <svg width="22" height="8" aria-hidden>
                 <line x1="1" y1="4" x2="21" y2="4" stroke={SERIES_STYLE[s.kind].stroke} strokeWidth="2.5" strokeDasharray={SERIES_STYLE[s.kind].dash} />

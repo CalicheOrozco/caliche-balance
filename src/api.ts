@@ -4,6 +4,7 @@ import type { AdviceDto } from "../shared/advice.ts";
 import type { FoodEntryDto, FoodEntryInput } from "../shared/food.ts";
 import type { ExerciseDto, ExerciseInput, GymDto, GymPrefs, RoutineDto, RoutineInput, WorkoutDto, WorkoutInput } from "../shared/gym.ts";
 import type { LabStudyDto, LabStudyInput } from "../shared/labs.ts";
+import type { BodyMeasureDto, BodyMeasureInput } from "../shared/bodyMeasures.ts";
 import type { Achievements } from "../shared/achievements.ts";
 import type { AppleHealthStatus, HealthDayDto, HealthPart } from "../shared/health.ts";
 import type { RewardKind } from "../shared/schemas.ts";
@@ -65,6 +66,10 @@ export const api = {
     call<MeasurementDto>("PATCH", `/measurements/${id}/waist`, { waist, waistUnit }),
   setNote: (id: string, note: string | null) => call<MeasurementDto>("PATCH", `/measurements/${id}/note`, { note }),
   labs: () => call<LabStudyDto[]>("GET", "/labs"),
+  bodyMeasures: () => call<BodyMeasureDto[]>("GET", "/body-measures"),
+  addBodyMeasure: (input: BodyMeasureInput) => call<BodyMeasureDto>("POST", "/body-measures", input),
+  updateBodyMeasure: (id: string, input: BodyMeasureInput) => call<BodyMeasureDto>("PUT", `/body-measures/${id}`, input),
+  deleteBodyMeasure: (id: string) => call<void>("DELETE", `/body-measures/${id}`),
   food: (from: string, to: string) => call<FoodEntryDto[]>("GET", `/food?from=${from}&to=${to}`),
   addFood: (entries: FoodEntryInput[]) => call<FoodEntryDto[]>("POST", "/food", entries),
   updateFood: (id: string, entry: FoodEntryInput) => call<FoodEntryDto>("PUT", `/food/${id}`, entry),
@@ -128,6 +133,11 @@ export function useMe() {
     // Offline, the saved copy stays on screen.
     refetchOnMount: "always",
   });
+}
+
+/** Records of tape and caliper measures, newest first. */
+export function useBodyMeasures() {
+  return useQuery({ queryKey: ["bodyMeasures"], queryFn: api.bodyMeasures });
 }
 
 export function useMeasurements() {

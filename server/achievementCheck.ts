@@ -16,6 +16,7 @@ export const DEFAULT_TIME_ZONE = "UTC";
 export async function achievementsFor(c: Collections, user: UserDoc, now = Date.now()): Promise<Achievements | null> {
   if (!user.profile) return null;
   const measurements = await c.measurements.find({ userId: user._id }).sort({ measuredAt: 1 }).toArray();
+  const tapes = await c.bodyMeasures.find({ userId: user._id, waistCm: { $ne: null } }, { projection: { measuredAt: 1, waistCm: 1 } }).toArray();
   const healthDays = await c.healthDays
     .find(
       { userId: user._id },
@@ -40,6 +41,7 @@ export async function achievementsFor(c: Collections, user: UserDoc, now = Date.
       ...(Object.fromEntries(HEALTH_FACT_KEYS.map((k) => [k, d[k] ?? null])) as Pick<HealthDayFacts, (typeof HEALTH_FACT_KEYS)[number]>),
       sleep: d.sleep ? { asleepMin: d.sleep.asleepMin, deepMin: d.sleep.deepMin ?? null, awakenings: d.sleep.awakenings ?? 0, start: d.sleep.start } : null,
     })),
+    tapeWaists: tapes.map((m) => ({ measuredAt: m.measuredAt.toISOString(), waistCm: m.waistCm! })),
     timeZone: user.timeZone ?? DEFAULT_TIME_ZONE,
     now,
   });

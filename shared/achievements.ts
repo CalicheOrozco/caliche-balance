@@ -325,6 +325,8 @@ export function achievements(input: {
   measurements: MeasurementDto[];
   goalHistory: GoalHistoryEntry[];
   healthDays?: HealthDayFacts[];
+  /** Waists from records of measures (tape), which count like a weigh-in's waist. */
+  tapeWaists?: { measuredAt: string; waistCm: number }[];
   timeZone: string;
   now: number;
 }): Achievements {
@@ -427,13 +429,21 @@ export function achievements(input: {
   };
   perWeek("healthy-bmi", (r) => r.bmi < 25);
   perWeek("healthy-fat", (r) => r.fat !== null && r.fat <= r.fatHealthyMax);
-  perWeek("waist-healthy", (r) => r.waistCm !== null && r.waistCm / profile.heightCm < 0.5);
+  // Waists come from weigh-ins and from records of measures.
+  const waists = [
+    ...rows.flatMap((r) => (r.waistCm !== null ? [{ t: r.t, day: r.day, waistCm: r.waistCm }] : [])),
+    ...(input.tapeWaists ?? []).map((w) => {
+      const t = Date.parse(w.measuredAt);
+      return { t, day: localDay(t, timeZone), waistCm: w.waistCm };
+    }),
+  ].sort((a, b) => a.t - b.t);
+  for (const week of groupBy(waists, (w) => weekOf(w.day))) {
+    const hit = week.find((w) => w.waistCm / profile.heightCm < 0.5);
+    if (hit) add("waist-healthy", hit.t);
+  }
   perWeek("score-60", (r) => r.score !== null && r.score >= TARGETS.scoreGood);
   perWeek("score-80", (r) => r.score !== null && r.score >= TARGETS.scoreGreat);
-  for (const month of groupBy(rows, (r) => monthOf(r.day))) {
-    const hit = month.find((r) => r.waistCm !== null);
-    if (hit) add("waist-month", hit.t);
-  }
+  for (const month of groupBy(waists, (w) => monthOf(w.day))) add("waist-month", month[0]!.t);
 
   for (const g of input.goalHistory) add("goal", Date.parse(g.reachedAt));
 
@@ -489,7 +499,7 @@ export function achievements(input: {
       challenge("week-weigh-5", "week", distinctDays(inWeek), TARGETS.weekDays),
       challenge("week-full-3", "week", distinctDays(inWeek.filter((r) => r.impedance)), TARGETS.weekFull),
       challenge("month-weigh-20", "month", distinctDays(inMonth), TARGETS.monthDays),
-      challenge("month-waist", "month", inMonth.some((r) => r.waistCm !== null) ? 1 : 0, 1),
+      challenge("month-waist", "month", waists.some((w) => monthOf(w.day) === thisMonth) ? 1 : 0, 1),
       challenge("month-fat", "month", fatDrop, TARGETS.monthFatDrop),
     ],
   };

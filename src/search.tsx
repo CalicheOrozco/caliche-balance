@@ -20,6 +20,8 @@ const PAGES: Static[] = [
   { id: "body", kind: "page", names: "nav.body", to: "/cuerpo", words: "composicion bascula scale" },
   { id: "trends", kind: "page", names: ["Tendencias", "Trends"], to: "/cuerpo/tendencias", words: "graficas charts progreso progress" },
   { id: "weighins", kind: "page", names: ["Pesadas", "Weigh-ins"], to: "/cuerpo/pesadas", words: "peso weight mediciones registros bascula" },
+  { id: "measures", kind: "page", names: ["Medidas", "Measures"], to: "/cuerpo/medidas", words: "cinta tape plicometro caliper pliegue skinfold circunferencias" },
+  { id: "add-measures", kind: "page", names: ["Agregar medidas", "Add measures"], to: "/agregar?tipo=medidas", words: "medir measure cinta tape plicometro caliper" },
   { id: "labs", kind: "page", names: ["Estudios de laboratorio", "Lab studies"], to: "/cuerpo/estudios", words: "analisis sangre orina blood urine ecg electrocardiograma laboratorio labs" },
   { id: "labs-new", kind: "page", names: ["Subir un estudio", "Add a lab study"], to: "/estudios/nuevo", words: "pdf nuevo analisis" },
   { id: "history", kind: "page", names: "historyTitle", to: "/historial", words: "dias days" },
@@ -87,6 +89,12 @@ function staticEntries(lang: "es" | "en"): SearchEntry[] {
     { id: "measure-ffm", kind: "body", names: "fatFreeMass", to: "/cuerpo", scrollTo: "measure-ffm", words: "masa magra lean" },
     { id: "measure-bmr", kind: "body", names: "bmr", to: "/cuerpo", scrollTo: "measure-bmr", words: "metabolismo basal bmr calorias" },
     { id: "measure-protein", kind: "body", names: "body.protein", to: "/cuerpo", scrollTo: "measure-protein", words: "proteina protein" },
+    { id: "tape-neck", kind: "body", names: "measure.neck", to: "/cuerpo/medidas", words: "cuello neck cinta" },
+    { id: "tape-chest", kind: "body", names: "measure.chest", to: "/cuerpo/medidas", words: "pecho chest torax cinta" },
+    { id: "tape-arm", kind: "body", names: "measure.arm", to: "/cuerpo/medidas", words: "brazo arm biceps cinta" },
+    { id: "tape-thigh", kind: "body", names: "measure.thigh", to: "/cuerpo/medidas", words: "muslo thigh pierna leg cinta" },
+    { id: "tape-suprailiac", kind: "body", names: "measure.suprailiac", to: "/cuerpo/medidas", words: "suprailiaco plicometro caliper pliegue skinfold" },
+    { id: "fat-navy", kind: "body", names: "measures.fatTitle", to: "/cuerpo", scrollTo: "measures-fat", words: "marina navy grasa fat plicometro caliper" },
   ];
   return [...PAGES, ...health, ...body].map(make);
 }

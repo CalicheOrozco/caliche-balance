@@ -40,6 +40,7 @@ import { dietRoutes } from "./diet.ts";
 import { gymRoutes } from "./gym.ts";
 import { adviceRoutes } from "./advice.ts";
 import { videoRoutes } from "./videoRoutes.ts";
+import { bodyMeasureRoutes } from "./bodyMeasures.ts";
 
 export interface AppOptions {
   /** Resolves the database lazily so a cold serverless start connects on first request. */
@@ -270,6 +271,7 @@ export function createApp({ getCollections, secureCookies, zepp = zeppClient, cr
         collections.pushSubscriptions.deleteMany({ userId }),
         collections.healthDays.deleteMany({ userId }),
         collections.labStudies.deleteMany({ userId }),
+        collections.bodyMeasures.deleteMany({ userId }),
         collections.foodEntries.deleteMany({ userId }),
         collections.recipes.deleteMany({ userId }),
         collections.dietPlans.deleteMany({ userId }),
@@ -540,6 +542,7 @@ export function createApp({ getCollections, secureCookies, zepp = zeppClient, cr
   router.use(gymRoutes({ collections: () => collections, withUser }));
   router.use(adviceRoutes({ collections: () => collections, withUser }));
   router.use(videoRoutes({ withUser, fetchFile: fetchVideo }));
+  router.use(bodyMeasureRoutes({ collections: () => collections, withUser }));
 
   app.use("/api", router);
 
