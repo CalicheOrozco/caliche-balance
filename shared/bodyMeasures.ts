@@ -18,10 +18,10 @@ export const MEASURE_KEYS: readonly MeasureKey[] = [...TAPE_KEYS, "suprailiac"];
 /** Plausible range of each circumference in cm, for an adult. */
 export const TAPE_RANGE_CM: Record<TapeKey, [number, number]> = {
   waist: [40, 250],
-  neck: [20, 70],
-  chest: [50, 200],
-  arm: [15, 70],
-  thigh: [25, 110],
+  neck: [20, 80],
+  chest: [50, 220],
+  arm: [15, 90],
+  thigh: [25, 160],
   hip: [50, 220],
 };
 export const SUPRAILIAC_RANGE_MM: [number, number] = [1, 80];

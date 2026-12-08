@@ -3,8 +3,8 @@ import { type FormEvent, type PointerEvent as ReactPointerEvent, useId, useRef, 
 import { FiChevronDown, FiMinus, FiPlus, FiX } from "react-icons/fi";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { CM_PER_IN, fromKilograms, NOTE_MAX_LENGTH, parseDecimal, type ProfileDto, toKilograms } from "../../shared/schemas.ts";
-import { BODY_MEASURE_NOTE_MAX, type BodyMeasureDto, fieldOf, MEASURE_KEYS, type MeasureKey, TAPE_KEYS } from "../../shared/bodyMeasures.ts";
-import { api, useBodyMeasures, useMeasurements } from "../api.ts";
+import { BODY_MEASURE_NOTE_MAX, type BodyMeasureDto, fieldOf, MEASURE_KEYS, type MeasureKey, SUPRAILIAC_RANGE_MM, TAPE_KEYS, TAPE_RANGE_CM } from "../../shared/bodyMeasures.ts";
+import { ApiError, api, useBodyMeasures, useMeasurements } from "../api.ts";
 import { type MessageKey, useI18n } from "../i18n.tsx";
 import { formKeys, useMeasureText } from "./Measures.tsx";
 import { convertWaist, convertWeight, useWaistUnit, useWeightUnit, WaistUnitToggle, WeightUnitToggle } from "../units.tsx";
@@ -321,7 +321,7 @@ function WeighInForm({ profile }: { profile: ProfileDto }) {
  * are saved. Also edits a record (`existing`), from Body > Measures.
  */
 export function MeasuresForm({ profile, existing }: { profile: ProfileDto; existing?: BodyMeasureDto }) {
-  const { t, te } = useI18n();
+  const { t, tf, te } = useI18n();
   const f = useFormat();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -340,7 +340,12 @@ export function MeasuresForm({ profile, existing }: { profile: ProfileDto; exist
   const [values, setValues] = useState<Record<MeasureKey, string>>(() => Object.fromEntries(MEASURE_KEYS.map((k) => [k, typed(k)])) as Record<MeasureKey, string>);
   const [note, setNote] = useState(existing?.note ?? "");
   const [error, setError] = useState<string | null>(null);
-  const set = (key: MeasureKey, value: string) => setValues((v) => ({ ...v, [key]: value }));
+  // The measures the server said are out of range, to mark each one under its own box.
+  const [outOfRange, setOutOfRange] = useState<MeasureKey[]>([]);
+  const set = (key: MeasureKey, value: string) => {
+    setValues((v) => ({ ...v, [key]: value }));
+    setOutOfRange((keys) => keys.filter((k) => k !== key));
+  };
   // The last value of each measure, as a hint of where it was.
   const last = (key: MeasureKey) => list.find((m) => m.id !== existing?.id && m[fieldOf(key)] !== null)?.[fieldOf(key)] ?? null;
 
@@ -362,8 +367,19 @@ export function MeasuresForm({ profile, existing }: { profile: ProfileDto; exist
       ]);
       navigate("/cuerpo/medidas");
     },
-    onError: (e) => setError(te(e)),
+    onError: (e) => {
+      const keys = e instanceof ApiError ? e.fields.filter((x) => x.code === "measure-range").map((x) => (x.path === "suprailiacMm" ? "suprailiac" : x.path) as MeasureKey) : [];
+      setOutOfRange(keys);
+      setError(te(e));
+    },
   });
+
+  /** "De 25 a 160 cm": the range a measure is checked against, in the unit being typed. */
+  const rangeText = (key: MeasureKey) => {
+    if (key === "suprailiac") return tf("measures.range", { min: SUPRAILIAC_RANGE_MM[0], max: SUPRAILIAC_RANGE_MM[1], unit: "mm" });
+    const [min, max] = TAPE_RANGE_CM[key].map((cm) => (unit === "in" ? Math.round(cm / CM_PER_IN) : cm));
+    return tf("measures.range", { min: min!, max: max!, unit });
+  };
 
   const field = (key: MeasureKey) => {
     const before = last(key);
@@ -376,6 +392,7 @@ export function MeasuresForm({ profile, existing }: { profile: ProfileDto; exist
         onChange={(e) => set(key, e.target.value)}
         placeholder={before === null ? undefined : key === "suprailiac" ? f.number(before, 0) : f.number(unit === "in" ? before / CM_PER_IN : before)}
         help={t(`measure.how.${key}` as MessageKey)}
+        error={outOfRange.includes(key) ? rangeText(key) : null}
       />
     );
   };
