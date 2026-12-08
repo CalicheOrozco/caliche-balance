@@ -11,6 +11,7 @@ import {
   caliperBodyFat,
   estimatesOf,
   latestMeasures,
+  measureReference,
   navyBodyFat,
   tapeWaists,
   toBodyMeasureValues,
@@ -78,6 +79,17 @@ describe("body fat from tape and caliper", () => {
     // 30 on 2025-06-01, 31 the day after his birthday a year later.
     expect(estimatesOf(man, record("2026-05-31T12:00:00Z", { waistCm: 90, neckCm: 38, suprailiacMm: 14 }))).toEqual({ navy: 20.1, caliper: 16.4 });
     expect(estimatesOf(man, record("2026-06-02T12:00:00Z", { suprailiacMm: 14 }))).toEqual({ navy: null, caliper: 17.5 });
+  });
+});
+
+describe("what is recommended for each measure", () => {
+  it("uses the neck, thigh and caliper references, and none for chest or arm", () => {
+    const at = "2026-12-06T12:00:00Z";
+    expect(measureReference(man, "neck", 39, at)).toEqual({ kind: "neck", max: 37, apnea: 40, good: false });
+    expect(measureReference(man, "thigh", 58, at)).toEqual({ kind: "thigh", min: 60, good: false });
+    expect(measureReference(man, "suprailiac", 14, at)).toMatchObject({ kind: "suprailiac", pct: 17.5, good: true });
+    expect(measureReference(man, "arm", 36, at)).toEqual({ kind: "none" });
+    expect(measureReference(man, "waist", 90, at)).toBeNull();
   });
 });
 

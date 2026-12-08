@@ -5,6 +5,7 @@ import {
   estimatesOf,
   fieldOf,
   latestMeasures,
+  measureReference,
   MEASURE_KEYS,
   type MeasureKey,
   TAPE_KEYS,
@@ -174,9 +175,34 @@ export function MeasureCharts({
   from?: number;
   withWaist: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, tf } = useI18n();
   const f = useFormat();
   const show = useMeasureText(profile);
+  const latest = latestMeasures(list);
+  const cm = (k: MeasureKey, stored: number) => `${show.text(k, stored)} ${show.unit(k)}`;
+  /** What the published references recommend for a measure, next to its newest value. */
+  const referenceOf = (k: MeasureKey, value: number, measuredAt: string) => {
+    if (k === "waist") {
+      // Healthy is under half your height (waist-to-height ratio under 0.5).
+      const max = profile.heightCm / 2;
+      const vars = { max: cm(k, max), height: cm(k, profile.heightCm), diff: cm(k, Math.abs(value - max)) };
+      return tf(value < max ? "measures.refWaistGood" : "measures.refWaistOver", vars);
+    }
+    const r = measureReference(profile, k, value, measuredAt);
+    if (!r) return null;
+    if (r.kind === "neck") return tf("measures.refNeck", { max: cm(k, r.max), apnea: cm(k, r.apnea) });
+    if (r.kind === "thigh") return tf("measures.refThigh", { min: cm(k, r.min) });
+    if (r.kind === "suprailiac") return tf("measures.refSuprailiac", { pct: f.number(r.pct), min: f.number(r.min, 0), max: f.number(r.max, 0) });
+    return t("measures.refNone");
+  };
+  /** The newest value of a measure with its date, and what is recommended. */
+  const nowOf = (k: MeasureKey) => {
+    const l = latest.find((x) => x.key === k);
+    if (!l) return null;
+    const text = tf("measures.latest", { value: cm(k, l.value), date: f.date(l.measuredAt) });
+    const ref = referenceOf(k, l.value, l.measuredAt);
+    return ref ? `${text} ${ref}` : text;
+  };
   const inRange = list.filter((m) => Date.parse(m.measuredAt) >= from);
   const fatRows: Row[] = [
     ...measurements
@@ -221,6 +247,7 @@ export function MeasureCharts({
           series={[{ key: k, label: t(`measure.${k}` as MessageKey), kind: "caliche" }]}
           unit={` ${show.unit(k)}`}
           about={t(k === "waist" ? "about.waist" : (`measures.about.${k}` as MessageKey))}
+          now={nowOf(k)}
           empty={t("measures.chartOne")}
           formatTick={(n) => f.number(n, 0)}
           formatValue={(n) => f.number(n, k === "suprailiac" ? 0 : 1)}

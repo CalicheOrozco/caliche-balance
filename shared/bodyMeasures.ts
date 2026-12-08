@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ageAt } from "./reference.ts";
+import { ageAt, bodyFatBands } from "./reference.ts";
 import { CM_PER_IN, parseDecimal } from "./schemas.ts";
 
 /*
@@ -186,6 +186,40 @@ export function estimatesOf(profile: MeasureFacts, m: BodyMeasureValues & { meas
     navy: m.waistCm !== null && m.neckCm !== null ? navyBodyFat(profile.sex, profile.heightCm, m.waistCm, m.neckCm, m.hipCm) : null,
     caliper: m.suprailiacMm !== null ? caliperBodyFat(profile.sex, age, m.suprailiacMm) : null,
   };
+}
+
+/**
+ * Neck circumference that flags overweight and higher cardiometabolic risk (Ben-Noun et al.,
+ * Obesity Research 2001), and the one STOP-Bang uses for a higher risk of sleep apnea (Chung et al.,
+ * Anesthesiology 2008).
+ */
+export const NECK_CUTOFF_CM: Record<Sex, number> = { male: 37, female: 34 };
+export const NECK_APNEA_CM = 40;
+/**
+ * Below about 60 cm of thigh, the risk of heart disease and early death goes up; above it there is
+ * no extra benefit (Heitmann and Frederiksen, BMJ 2009, measured just below the buttock).
+ */
+export const THIGH_MIN_CM = 60;
+
+/** What a published reference says about one measure, or nothing when there is none (chest, arm, hip). */
+export type MeasureReference =
+  | { kind: "neck"; max: number; apnea: number; good: boolean }
+  | { kind: "thigh"; min: number; good: boolean }
+  | { kind: "suprailiac"; pct: number; min: number; max: number; good: boolean }
+  | { kind: "none" };
+
+export function measureReference(profile: MeasureFacts, key: MeasureKey, value: number, measuredAt: string): MeasureReference | null {
+  if (key === "waist") return null; // The waist has its own: under half your height.
+  if (key === "neck") return { kind: "neck", max: NECK_CUTOFF_CM[profile.sex], apnea: NECK_APNEA_CM, good: value < NECK_CUTOFF_CM[profile.sex] };
+  if (key === "thigh") return { kind: "thigh", min: THIGH_MIN_CM, good: value >= THIGH_MIN_CM };
+  if (key === "suprailiac") {
+    const age = ageAt(new Date(`${profile.birthDate}T00:00:00Z`), new Date(measuredAt));
+    const pct = caliperBodyFat(profile.sex, age, value);
+    if (pct === null) return { kind: "none" };
+    const healthy = bodyFatBands(profile.sex, age).find((b) => b.key === "healthy")!;
+    return { kind: "suprailiac", pct, min: healthy.min!, max: healthy.max!, good: pct >= healthy.min! && pct <= healthy.max! };
+  }
+  return { kind: "none" };
 }
 
 export interface LatestMeasure {
