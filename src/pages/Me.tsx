@@ -100,7 +100,8 @@ function BodyAgeCard({ profile, reading }: { profile: ProfileDto; reading: Measu
   const ageText = useAgeText();
   const [compare] = useCompareXiaomi();
   const fat = bodyFatOf(profile, reading);
-  if (!fat) return null;
+  // Only with the recalculated fat: it was calibrated against DXA, like the medians it is compared with.
+  if (fat?.source !== "north-america") return null;
   const age = ageAt(birthOf(profile), new Date(reading.measuredAt));
   const groups: Record<AgeGroup, BodyFatAge> = {
     "mexican-american": metabolicAge({ fatPct: fat.value, weightKg: reading.weightKg, age, sex: profile.sex, group: "mexican-american" }),

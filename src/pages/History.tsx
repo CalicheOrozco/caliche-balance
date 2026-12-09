@@ -155,7 +155,7 @@ function BodyCharts({ profile, measurements, goals, mode }: Props & { mode: "tre
           "protein.c": na?.proteinPct ?? null,
           "protein.x": x.proteinPct,
           // Metabolic age; readings outside 18 to 80 chart at that limit.
-          "age.c": fat ? metabolicAge({ fatPct: fat.value, weightKg: m.weightKg, age: ageAt(new Date(`${profile.birthDate}T00:00:00Z`), new Date(m.measuredAt)), sex: profile.sex }).age : null,
+          "age.c": fat?.source === "north-america" ? metabolicAge({ fatPct: fat.value, weightKg: m.weightKg, age: ageAt(new Date(`${profile.birthDate}T00:00:00Z`), new Date(m.measuredAt)), sex: profile.sex }).age : null,
           "age.x": m.bodyAge,
           waist: m.waistCm === null ? null : waistUnit === "in" ? m.waistCm / CM_PER_IN : m.waistCm,
           visceral: m.visceralFat,
@@ -199,7 +199,7 @@ function BodyCharts({ profile, measurements, goals, mode }: Props & { mode: "tre
     : null;
   const latestFat = latestFull ? bodyFatOf(profile, latestFull) : null;
   const fatAge =
-    latestFat && latestFull
+    latestFat?.source === "north-america" && latestFull
       ? metabolicAge({ fatPct: latestFat.value, weightKg: latestFull.weightKg, age: ageAt(new Date(`${profile.birthDate}T00:00:00Z`), new Date(latestFull.measuredAt)), sex: profile.sex })
       : null;
   const fatAgeText = fatAge

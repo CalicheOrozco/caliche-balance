@@ -410,7 +410,8 @@ export function BodyPage({ profile, measurements }: { profile: ProfileDto; measu
   const to = `/medicion/${reading.id}`;
   const watch = report.items.filter((i) => i.band.status !== "good").length;
   const realAge = ageAt(new Date(`${profile.birthDate}T00:00:00Z`), new Date());
-  const fatAge = report.bodyFat ? metabolicAge({ fatPct: report.bodyFat.value, weightKg: reading.weightKg, age: report.age, sex: profile.sex }) : null;
+  // Only with the recalculated fat, calibrated against DXA like the NHANES medians it is compared with.
+  const fatAge = report.bodyFat?.source === "north-america" ? metabolicAge({ fatPct: report.bodyFat.value, weightKg: reading.weightKg, age: report.age, sex: profile.sex }) : null;
   const fatAgeText = fatAge
     ? fatAge.kind === "over"
       ? tf("bodyAgeOver", { age: fatAge.age })

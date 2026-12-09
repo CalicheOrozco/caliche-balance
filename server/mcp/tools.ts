@@ -107,7 +107,8 @@ function presentWeighIn(profile: ProfileDto, m: MeasurementDto) {
   const comp = compositionOf(profile, m);
   const fat = bodyFatOf(profile, m);
   const age = ageAt(birth(profile), new Date(m.measuredAt));
-  const metabolic = fat ? metabolicAge({ fatPct: fat.value, weightKg: m.weightKg, age, sex: profile.sex }) : null;
+  // Only with the recalculated fat, calibrated against DXA like the NHANES medians.
+  const metabolic = fat?.source === "north-america" ? metabolicAge({ fatPct: fat.value, weightKg: m.weightKg, age, sex: profile.sex }) : null;
   const x = xiaomiComparable(m);
   return {
     id: m.id,
