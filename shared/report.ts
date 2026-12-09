@@ -1,5 +1,5 @@
 import type { WaistReading } from "./bodyMeasures.ts";
-import { bodyFatOf, type Composition, compositionOf, MUSCLE_INDEX_STUDIED_FROM_AGE, muscleIndexBands, type ProfileFacts } from "./composition.ts";
+import { bodyFatOf, type Composition, compositionOf, type MuscleBasis, muscleBasisAt, muscleRating, type ProfileFacts } from "./composition.ts";
 import { ageAt, type Band, bmi, bodyFatBands, healthyWeightRange, type Status, WHO_BMI_BANDS } from "./reference.ts";
 import type { MeasurementDto } from "./schemas.ts";
 import { type BodyScore, scoreOf } from "./score.ts";
@@ -40,8 +40,8 @@ export interface ReadingReport {
   waist: WaistUsed | null;
   /** Healthy body fat range for this sex and age (Gallagher 2000). */
   fatRange: { min: number; max: number; obese: number };
-  /** True when the muscle index bands come from a study of older adults than this person. */
-  muscleBandsAsGuide: boolean;
+  /** What the "muscleIndex" item reads: the fat-free mass index under 60, Janssen's muscle index from 60. */
+  muscleBasis: MuscleBasis;
 }
 
 /** A waist taken up to this long before a weigh-in still describes it. */
@@ -98,8 +98,8 @@ export function readingReport(profile: ProfileFacts, reading: MeasurementDto, al
   });
 
   if (composition) {
-    const bands = muscleIndexBands(profile.sex);
-    items.push({ key: "muscleIndex", value: composition.skeletalMuscleIndex, band: pickBand(composition.skeletalMuscleIndex, bands), bands, toHealthy: null });
+    const muscle = muscleRating(profile.sex, age, composition);
+    items.push({ key: "muscleIndex", value: muscle.value, band: pickBand(muscle.value, muscle.bands), bands: muscle.bands, toHealthy: null });
   }
 
   const waist = waistFor(reading, all, tape);
@@ -118,7 +118,7 @@ export function readingReport(profile: ProfileFacts, reading: MeasurementDto, al
     groups: STATUS_ORDER.map((status) => ({ status, items: items.filter((i) => i.band.status === status) })),
     waist,
     fatRange,
-    muscleBandsAsGuide: age < MUSCLE_INDEX_STUDIED_FROM_AGE,
+    muscleBasis: muscleBasisAt(age),
   };
 }
 

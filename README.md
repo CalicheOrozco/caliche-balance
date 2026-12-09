@@ -17,7 +17,7 @@ Cada persona tiene su propia cuenta (nombre de usuario y contraseña) y sus dato
 - **Agregar a mano:** como respaldo, acepta coma decimal ("74,5").
 - **Báscula Xiaomi vía Zepp Life:** trae todas tus pesadas con todos sus valores (grasa, músculo, agua, masa ósea, grasa visceral, proteína, metabolismo basal, edad corporal, puntuación, peso ideal e impedancia) y se sincroniza sola.
 - **Una báscula para toda la casa:** cada persona tiene su cuenta y recibe solo sus pesadas, con invitaciones y reasignación de pesadas.
-- **Puntuación Caliche (0 a 100)** al inicio, propia y transparente: combina % de grasa (50 %), IMC (30 %) e índice de músculo (20 %) con rangos publicados de Norteamérica, muestra cuánto aporta cada parte y la de Xiaomi como comparación.
+- **Puntuación Caliche (0 a 100)** al inicio, propia y transparente: combina % de grasa (50 %), IMC (30 %) y músculo (20 %) con rangos publicados de Norteamérica, muestra cuánto aporta cada parte y la de Xiaomi como comparación.
 - **Detalle de cada pesada:** con "Ver detalle" en la puntuación o tocando una pesada del Historial: tus medidas agrupadas en fuera de rango, para vigilar y en rango, cada una con su barra, un comentario sencillo y cuánto te falta para el rango saludable; otras medidas, cambios recientes (vs. hace un mes y vs. tu primera pesada, cada uno contra el promedio de una semana de pesadas de la misma parte del día —mañana, tarde o noche—, porque de noche hay más agua y la báscula infla el músculo) y una explicación de cómo salió tu puntuación.
 - **Tú comparado con Norteamérica:** en qué percentil de IMC estás entre adultos de tu sexo y edad en EE. UU. y entre mexicoamericanos (CDC, NHANES 2015-2018).
 - **Composición recalculada con ecuaciones de Norteamérica:** con la impedancia que mide la báscula se recalculan el % de grasa, la masa libre de grasa, el agua corporal, el músculo esquelético y el metabolismo basal, en lugar de usar las fórmulas de Xiaomi. También la masa magra sin minerales (comparable con el "músculo" de Xiaomi) y la proteína (experimental).
@@ -60,6 +60,7 @@ La báscula solo mide peso e **impedancia**; todo lo demás lo calcula Zepp Life
 | Agua corporal | 73.2 % de la masa libre de grasa (Wang y col., Am J Clin Nutr 1999), así sale de la ecuación de pie a pie | Hidratación del tejido magro en adultos, constante en distintas edades y poblaciones |
 | Músculo esquelético | Janssen y col., J Appl Physiol 2000 | 388 adultos, 18 a 86 años, medidos con resonancia magnética |
 | Índice de músculo (kg/m²) y su clasificación | Janssen y col., Am J Epidemiol 2004 | NHANES III, 4,449 adultos de 60 años o más (por eso solo se clasifica desde los 60) |
+| Índice de masa libre de grasa (kg/m²), con el que se califica el músculo antes de los 60 | Cederholm y col., consenso ESPEN, Clin Nutr 2015 | Bajo: menos de 17 kg/m² en hombres y 15 en mujeres. Sale de la ecuación de pie a pie, la que corresponde a esta báscula |
 | Metabolismo basal | Mifflin-St Jeor (peso, estatura, edad y sexo); no depende de la impedancia | Recomendada por la Academia de Nutrición y Dietética de EE. UU. |
 | Masa magra sin minerales | Masa libre de grasa menos minerales (6.5 % de la masa libre de grasa, Hombre de Referencia ICRP; Heymsfield y col., J Endocr Soc 2024) | |
 | Proteína (experimental) | Masa libre de grasa menos agua menos minerales | Con el agua fija en 73.2 %, es una parte fija de la masa libre de grasa (20.3 %): se mueve con ella |
@@ -67,7 +68,7 @@ La báscula solo mide peso e **impedancia**; todo lo demás lo calcula Zepp Life
 Los de Bousbiat/Jaffrin se comprobaron con las medias de su cohorte masculina (177 cm, 467 Ω, 81.47 kg, 45.7 años): dan 61.05 kg de masa libre de grasa contra 61.02 kg por DXA, con la estatura en cm. Antes la grasa usaba Sun 2003, pero esa ecuación se hizo con resistencia de mano a pie y con esta báscula sobrestimaba la grasa (unos 2 puntos).
 
 - **El % de grasa que usa toda la app** (clasificación, metas, gráficas) es el recalculado cuando la pesada tiene impedancia; si no la tiene (por ejemplo, una medición agregada a mano), se usa el valor de Xiaomi. Inicio dice cuál se usó y muestra el de Xiaomi como comparación.
-- **Limitaciones:** la ecuación de grasa es de pie a pie pero se hizo con otra báscula (Tefal) y en población francesa; no hay una ecuación de pie a pie validada en población mexicana ni norteamericana con coeficientes publicados. El agua y el músculo esquelético siguen con ecuaciones de mano a pie, más aproximadas con esta báscula. Los resultados son estimaciones para seguir tendencias, no un diagnóstico.
+- **Limitaciones:** la ecuación de grasa es de pie a pie pero se hizo con otra báscula (Tefal) y en población francesa; no hay una ecuación de pie a pie validada en población mexicana ni norteamericana con coeficientes publicados. El músculo esquelético sigue con una ecuación de mano a pie, más aproximada con esta báscula; por eso solo se califica desde los 60 años, y antes se usa el índice de masa libre de grasa. Los resultados son estimaciones para seguir tendencias, no un diagnóstico.
 - **Por qué Xiaomi da "músculo" y aquí no:** el "músculo" de Xiaomi es masa libre de grasa menos hueso (incluye órganos, piel y agua), no músculo esquelético. Su equivalente aquí es la masa magra sin minerales; el músculo esquelético (Janssen) es otra medida, mucho menor.
 - Masa ósea y grasa visceral no tienen ecuación de Norteamérica equivalente con impedancia de pie a pie; se muestran como las calcula Xiaomi. Para el riesgo visceral, usa la cintura.
 
@@ -203,7 +204,8 @@ Todo está en `shared/score.ts`:
 |---|---|---|---|---|---|
 | % de grasa (recalculado) | 50 % | Gallagher 2000, por sexo y edad | Dentro del rango saludable | En el límite de obesidad | 10 puntos de grasa más allá |
 | IMC | 30 % | OMS | 18.5 a 24.9 | 30 (o 16 si es bajo) | 40 (o 15) |
-| Índice de músculo | 20 % | Janssen 2004 (NHANES III) | Arriba del corte de riesgo moderado | En el corte de riesgo alto | 2 kg/m² debajo |
+| Músculo, menores de 60 (índice de masa libre de grasa) | 20 % | ESPEN 2015 | En el corte de bajo o arriba (17 hombres, 15 mujeres) | 2 kg/m² debajo | 4 kg/m² debajo |
+| Músculo, desde los 60 (índice de músculo) | 20 % | Janssen 2004 (NHANES III) | Arriba del corte de riesgo moderado | En el corte de riesgo alto | 2 kg/m² debajo |
 
 Entre esos puntos la puntuación baja en línea recta. Las referencias son publicadas; **los pesos y las pendientes son una decisión de Caliche Balance**, no un estándar clínico. Si una pesada no tiene impedancia, las partes que faltan se omiten y el resto se reparte.
 

@@ -3,7 +3,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { FiCheck, FiChevronLeft, FiChevronRight, FiEdit3 } from "react-icons/fi";
 import { useNavigate, useParams } from "react-router";
 import { metabolicAge } from "../../shared/bodyAge.ts";
-import { MUSCLE_INDEX_CUTOFFS, xiaomiComparable } from "../../shared/composition.ts";
+import { FFMI_LOW, MUSCLE_INDEX_CUTOFFS, xiaomiComparable } from "../../shared/composition.ts";
 import { type Change, type ReadingReport, type ReportItem, readingReport, recentChanges } from "../../shared/report.ts";
 import { healthyWeightRange, type Status } from "../../shared/reference.ts";
 import { CM_PER_IN, fromKilograms, type MeasurementDto, NOTE_MAX_LENGTH, type ProfileDto } from "../../shared/schemas.ts";
@@ -41,7 +41,6 @@ function WatchCard({ item, report, profile, reading }: { item: ReportItem; repor
       </span>
       <RangeBar classification={item} format={(n) => f.number(n)} labels="names" />
       <p className="text-[13px] leading-4.75 font-semibold text-ink-2">{advice}</p>
-      {item.key === "muscleIndex" && report.muscleBandsAsGuide && <p className="text-[13px] font-semibold text-muted">{t("muscleBandsGuide")}</p>}
       {item.key === "waist" && report.waist && (
         <p className="text-[13px] font-semibold text-muted">{tf("reportWaistFrom", { waist: waistText(report.waist.cm), date: f.date(report.waist.measuredAt) })}</p>
       )}
@@ -96,7 +95,11 @@ function ScoreExplanation({ report, profile }: { report: ReadingReport; profile:
       <ul className="mt-2 list-disc space-y-1.5 pl-5">
         <li>{tf("scoreHowBodyFat", { min: report.fatRange.min, max: report.fatRange.max, obese: report.fatRange.obese })}</li>
         <li>{t("scoreHowBmi")}</li>
-        <li>{tf("scoreHowMuscle", { low: f.number(low, 2), moderate: f.number(moderate, 2) })}</li>
+        <li>
+          {report.muscleBasis === "ffmi"
+            ? tf("scoreHowMuscleFfm", { cut: f.number(FFMI_LOW[profile.sex], 0) })
+            : tf("scoreHowMuscle", { low: f.number(low, 2), moderate: f.number(moderate, 2) })}
+        </li>
       </ul>
       <p className="mt-3 font-bold text-ink">{t("scoreHowYours")}</p>
       <ul className="mt-1 space-y-1">

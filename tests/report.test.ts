@@ -37,9 +37,9 @@ describe("readingReport", () => {
 
     expect(report.groups.map((g) => [g.status, g.items.map((i) => i.key)])).toEqual([
       ["bad", ["bodyFat"]],
-      // Muscle index 10.1 kg/m² is under Janssen's 10.75 cut point for men.
-      ["warn", ["bmi", "muscleIndex", "waist"]],
-      ["good", []],
+      ["warn", ["bmi", "waist"]],
+      // Under 60 the muscle is rated with the fat-free mass index: above ESPEN's 17 kg/m² for men.
+      ["good", ["muscleIndex"]],
     ]);
     const byKey = Object.fromEntries(report.items.map((i) => [i.key, i]));
     // BMI 29.1: to 24.9 at 1.85 m is 99.55 - 24.9 x 1.85².
@@ -51,7 +51,12 @@ describe("readingReport", () => {
     expect(byKey.waist!.toHealthy).toBeCloseTo(5.5, 6);
     expect(byKey.muscleIndex!.toHealthy).toBeNull();
     expect(report.fatRange).toEqual({ min: 8, max: 20, obese: 25 });
-    expect(report.muscleBandsAsGuide).toBe(true);
+    expect(report.muscleBasis).toBe("ffmi");
+    expect(byKey.muscleIndex).toMatchObject({ value: na.fatFreeMassIndex, band: { key: "ffmi-normal" } });
+    // From 60, Janssen's skeletal muscle index, the people it was studied in.
+    const older = readingReport({ ...profile, birthDate: "1960-01-01" }, today, [today]);
+    expect(older.muscleBasis).toBe("smi");
+    expect(older.items.find((i) => i.key === "muscleIndex")!.bands.map((b) => b.key)).toEqual(["low", "moderately-low", "normal"]);
   });
 
   it("rates only BMI for a weigh-in without body composition", () => {

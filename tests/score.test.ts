@@ -31,15 +31,24 @@ describe("Caliche body score", () => {
     expect(bmiPart(30)).toBe(50);
     expect(musclePart(11, "male")).toBe(100);
     expect(musclePart(8.5, "male")).toBe(50);
+    // Fat-free mass index (under 60): 100 from 17 kg/m² in men, 50 at 15, 0 at 13.
+    expect(musclePart(19.9, "male", "ffmi")).toBe(100);
+    expect(musclePart(15, "male", "ffmi")).toBe(50);
+    expect(musclePart(13, "female", "ffmi")).toBe(50);
+    expect(musclePart(13, "male", "ffmi")).toBe(0);
   });
 
   it("weights fat 50 %, BMI 30 % and muscle 20 %", () => {
     const composition = recalculate({ sex: "male", heightCm: 185, age: 28, weightKg: 99.55, impedance: 495 })!;
     const result = bodyScore({ sex: "male", age: 28, bmi: 99.55 / 1.85 ** 2, bodyFatPct: composition.bodyFatPct, composition });
     const expected =
-      0.5 * bodyFatPart(composition.bodyFatPct, "male", 28) + 0.3 * bmiPart(99.55 / 1.85 ** 2) + 0.2 * musclePart(composition.skeletalMuscleIndex, "male");
+      0.5 * bodyFatPart(composition.bodyFatPct, "male", 28) + 0.3 * bmiPart(99.55 / 1.85 ** 2) + 0.2 * musclePart(composition.fatFreeMassIndex, "male", "ffmi");
     expect(result.score).toBe(Math.round(expected));
-    expect(result.score).toBe(48);
+    expect(result.score).toBe(51);
+    // From 60 the muscle part reads Janssen's skeletal muscle index.
+    const older = recalculate({ sex: "male", heightCm: 185, age: 65, weightKg: 99.55, impedance: 495 })!;
+    const olderScore = bodyScore({ sex: "male", age: 65, bmi: 29, bodyFatPct: older.bodyFatPct, composition: older });
+    expect(olderScore.parts.find((p) => p.part === "muscle")!.value).toBe(older.skeletalMuscleIndex);
     expect(result.parts.map((p) => p.part)).toEqual(["bodyFat", "bmi", "muscle"]);
   });
 

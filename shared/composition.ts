@@ -21,7 +21,11 @@ import { ageAt, basalMetabolicRate, type Band, type Sex } from "./reference.ts";
  *   muscle mass by bioelectrical impedance analysis. J Appl Physiol 2000;89:465-71 (MRI reference,
  *   388 adults, 18 to 86 years, multiethnic).
  * - Skeletal muscle index cut points: Janssen I et al. Am J Epidemiol 2004;159:413-21 (NHANES III,
- *   4,449 adults aged 60 or more).
+ *   4,449 adults aged 60 or more). Used to rate muscle only from age 60, the people it studied.
+ * - Fat-free mass index (fat-free mass / height²), to rate muscle under 60: low below 17 kg/m² in men
+ *   and 15 kg/m² in women (Cederholm T et al. Diagnostic criteria for malnutrition, an ESPEN
+ *   consensus statement. Clin Nutr 2015;34:335-40). It comes from the foot-to-foot equation above,
+ *   so it suits this scale, and it applies to every adult age.
  * - Basal metabolic rate: Mifflin-St Jeor (weight, height, age, sex), the equation the Academy of
  *   Nutrition and Dietetics recommends. It does not use the impedance, so a foot-to-foot reading
  *   that skews fat-free mass cannot skew it too (Katch-McArdle from that fat-free mass did).
@@ -30,8 +34,9 @@ import { ageAt, basalMetabolicRate, type Band, type Sex } from "./reference.ts";
  *   2024;8:bvae164. Protein is what remains after water and minerals: a fixed share of the fat-free
  *   mass, so it moves with it and says nothing the fat-free mass does not.
  *
- * Limitation: water and skeletal muscle still come from hand-to-foot equations, and no equation was
- * validated with this exact scale or in Mexican adults; results are estimates for following a trend.
+ * Limitation: skeletal muscle still comes from a hand-to-foot equation (only rated from age 60), and
+ * no equation was validated with this exact scale or in Mexican adults; results are estimates for
+ * following a trend.
  */
 
 export interface CompositionInput {
@@ -52,6 +57,8 @@ export interface Composition {
   skeletalMuscleKg: number;
   /** Skeletal muscle / height², kg/m². */
   skeletalMuscleIndex: number;
+  /** Fat-free mass / height², kg/m². */
+  fatFreeMassIndex: number;
   /** Janssen 2004 class; only defined from age 60, the population it was derived from. */
   muscleClass: "normal" | "moderately-low" | "low" | null;
   bmrKcal: number;
@@ -62,6 +69,9 @@ export interface Composition {
   leanSoftKg: number;
 }
 
+/** Share of fat-free mass that is water in adults (Wang et al. 1999). */
+export const WATER_FRACTION_OF_FFM = 0.732;
+
 /** Share of fat-free mass that is mineral (bone and soft tissue), ICRP Reference Man. */
 export const MINERAL_FRACTION_OF_FFM = 0.065;
 
@@ -69,9 +79,6 @@ export const MINERAL_FRACTION_OF_FFM = 0.065;
 const MIN_IMPEDANCE = 200;
 const MAX_IMPEDANCE = 1000;
 export const MIN_COMPOSITION_AGE = 18;
-/** Share of fat-free mass that is water in adults (Wang et al. 1999). */
-export const WATER_FRACTION_OF_FFM = 0.732;
-
 
 /** Janssen 2004 skeletal muscle index cut points (kg/m²): high risk at or below low, moderate risk up to moderate. */
 export const MUSCLE_INDEX_CUTOFFS: Record<Sex, { low: number; moderate: number }> = {
@@ -91,6 +98,29 @@ export function muscleIndexBands(sex: Sex): Band[] {
   ];
 }
 
+/** ESPEN 2015: a fat-free mass index below this is low. */
+export const FFMI_LOW: Record<Sex, number> = { male: 17, female: 15 };
+
+/** What the muscle rating reads: the fat-free mass index under 60, Janssen's muscle index from 60. */
+export type MuscleBasis = "ffmi" | "smi";
+
+export const muscleBasisAt = (age: number): MuscleBasis => (age < MUSCLE_INDEX_STUDIED_FROM_AGE ? "ffmi" : "smi");
+
+export function fatFreeMassIndexBands(sex: Sex): Band[] {
+  return [
+    { key: "ffmi-low", min: null, max: FFMI_LOW[sex], status: "warn" },
+    { key: "ffmi-normal", min: FFMI_LOW[sex], max: null, status: "good" },
+  ];
+}
+
+/** The index and bands that rate a person's muscle at their age. */
+export function muscleRating(sex: Sex, age: number, c: Composition): { basis: MuscleBasis; value: number; bands: Band[] } {
+  const basis = muscleBasisAt(age);
+  return basis === "ffmi"
+    ? { basis, value: c.fatFreeMassIndex, bands: fatFreeMassIndexBands(sex) }
+    : { basis, value: c.skeletalMuscleIndex, bands: muscleIndexBands(sex) };
+}
+
 export function recalculate(input: CompositionInput): Composition | null {
   const { sex, heightCm, age, weightKg, impedance: r } = input;
   if (!r || r < MIN_IMPEDANCE || r > MAX_IMPEDANCE || age < MIN_COMPOSITION_AGE) return null;
@@ -105,6 +135,7 @@ export function recalculate(input: CompositionInput): Composition | null {
 
   // A fat-free mass at or above body weight means the inputs do not describe this person.
   if (fatFreeMassKg <= 0 || fatFreeMassKg >= weightKg) return null;
+  const bodyWaterL = WATER_FRACTION_OF_FFM * fatFreeMassKg; // 1 L of body water is about 1 kg
 
   const meters = heightCm / 100;
   const skeletalMuscleIndex = skeletalMuscleKg / (meters * meters);
@@ -128,12 +159,12 @@ export function recalculate(input: CompositionInput): Composition | null {
     bodyWaterPct: (bodyWaterL / weightKg) * 100,
     skeletalMuscleKg,
     skeletalMuscleIndex,
+    fatFreeMassIndex: fatFreeMassKg / (meters * meters),
     muscleClass,
     bmrKcal: basalMetabolicRate(weightKg, heightCm, age, sex),
   };
 }
 
-  const bodyWaterL = WATER_FRACTION_OF_FFM * fatFreeMassKg; // 1 L of body water is about 1 kg
 /**
  * The body fat the app uses everywhere (classification, goals, charts): the North American
  * recalculation when the reading has impedance, otherwise the value the scale or the person gave.

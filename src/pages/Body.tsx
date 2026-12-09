@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { FiChevronRight, FiDownload, FiTrendingUp } from "react-icons/fi";
 import { Link } from "react-router";
 import { metabolicAge } from "../../shared/bodyAge.ts";
-import { bodyFatOf, compositionOf } from "../../shared/composition.ts";
+import { bodyFatOf, compositionOf, FFMI_LOW } from "../../shared/composition.ts";
 import { toCsv } from "../../shared/csv.ts";
 import { scoreOf } from "../../shared/score.ts";
 import { ageAt, type Band, healthyWeightRange, type Status } from "../../shared/reference.ts";
@@ -153,7 +153,8 @@ export function useItemText(profile: ProfileDto) {
   const waistUnit = profile.unit === "lb" ? "in" : "cm";
   const healthy = healthyWeightRange(profile.heightCm);
   return (item: ReportItem, report: ReadingReport) => {
-    const label = t(`reportItem.${item.key}` as MessageKey);
+    const ffmi = item.key === "muscleIndex" && report.muscleBasis === "ffmi";
+    const label = t(ffmi ? "reportItem.ffmi" : (`reportItem.${item.key}` as MessageKey));
     if (item.key === "bodyFat") {
       return {
         label,
@@ -171,7 +172,7 @@ export function useItemText(profile: ProfileDto) {
       };
     }
     if (item.key === "muscleIndex") {
-      return { label, value: f.number(item.value), unit: "kg/m²", hint: t("body.hintMuscleIndex") };
+      return { label, value: f.number(item.value), unit: "kg/m²", hint: t(ffmi ? "body.hintFfmi" : "body.hintMuscleIndex") };
     }
     const cm = report.waist?.cm ?? 0;
     return {
@@ -189,7 +190,8 @@ const MARK: Record<Status, string> = { good: "border-brand", warn: "border-warn"
 function MiniScale({ value, bands, status }: { value: number; bands: Band[]; status: Status }) {
   const edges = bands.flatMap((b) => [b.min, b.max]).filter((n): n is number => n !== null);
   const span = Math.max(...edges) - Math.min(...edges);
-  const pad = span / Math.max(bands.length - 2, 1);
+  // One cut point alone (two bands) has no span: leave a third of its value on each side.
+  const pad = span > 0 ? span / Math.max(bands.length - 2, 1) : Math.abs(edges[0] ?? 1) * 0.3;
   const lo = Math.min(...edges) - pad;
   const hi = Math.max(...edges) + pad;
   const pct = (n: number) => ((Math.min(Math.max(n, lo), hi) - lo) / (hi - lo)) * 100;
@@ -420,20 +422,28 @@ export function BodyPage({ profile, measurements }: { profile: ProfileDto; measu
 
   const rows = report.items.map((item) => {
     const text = itemText(item, report);
-    // Skeletal muscle reads better in kg; its status comes from the muscle index.
+    // Muscle reads better in kg; its status comes from the index used at this age. Under 60 it is
+    // the lean mass (what Zepp calls muscle); from 60, the skeletal muscle.
     const muscle = item.key === "muscleIndex" && comp;
+    const lean = muscle && report.muscleBasis === "ffmi";
     return (
       <MeasureRow
         key={item.key}
         id={`measure-${item.key}`}
         to={to}
-        label={muscle ? t("skeletalMuscle") : text.label}
-        value={muscle ? f.number(fromKilograms(comp.skeletalMuscleKg, unit)) : text.value}
+        label={lean ? t("body.muscleLean") : muscle ? t("skeletalMuscle") : text.label}
+        value={muscle ? f.number(fromKilograms(lean ? comp.leanSoftKg : comp.skeletalMuscleKg, unit)) : text.value}
         unit={muscle ? unit : text.unit}
         pill={t(`band.${item.band.key}` as MessageKey)}
         status={item.band.status}
         scale={<MiniScale value={item.value} bands={item.bands} status={item.band.status} />}
-        hint={muscle ? tf("body.hintMuscle", { index: f.number(item.value) }) : text.hint}
+        hint={
+          lean
+            ? tf("body.hintMuscleLean", { index: f.number(item.value), cut: f.number(FFMI_LOW[profile.sex], 0) })
+            : muscle
+              ? tf("body.hintMuscle", { index: f.number(item.value) })
+              : text.hint
+        }
       />
     );
   });
@@ -441,6 +451,10 @@ export function BodyPage({ profile, measurements }: { profile: ProfileDto; measu
     ? [
         { key: "water", label: t("bodyWater"), value: f.number(comp.bodyWaterPct), unit: "%", pill: t("body.reference"), hint: t("body.hintWater") },
         { key: "ffm", label: t("fatFreeMass"), value: f.number(fromKilograms(comp.fatFreeMassKg, unit)), unit, pill: t("body.reference"), hint: t("body.hintFfm") },
+        // The muscle number that is not the rated one, so both are always in sight.
+        report.muscleBasis === "ffmi"
+          ? { key: "skeletal", label: t("skeletalMuscle"), value: f.number(fromKilograms(comp.skeletalMuscleKg, unit)), unit, pill: t("body.reference"), hint: t("body.hintSkeletal") }
+          : { key: "lean", label: t("body.muscleLean"), value: f.number(fromKilograms(comp.leanSoftKg, unit)), unit, pill: t("body.reference"), hint: t("body.hintLean") },
         { key: "bmr", label: t("bmr"), value: f.number(comp.bmrKcal, 0), unit: "kcal", pill: t("body.reference"), hint: t("body.hintBmr") },
         ...(comp.proteinPct !== null
           ? [{ key: "protein", label: t("body.protein"), value: f.number(comp.proteinPct), unit: "%", pill: t("body.experimental"), hint: t("body.hintProtein") }]

@@ -1,4 +1,4 @@
-import { bodyFatOf, type Composition, compositionOf, MUSCLE_INDEX_CUTOFFS, type ProfileFacts, type ReadingFacts } from "./composition.ts";
+import { bodyFatOf, type Composition, compositionOf, FFMI_LOW, MUSCLE_INDEX_CUTOFFS, type MuscleBasis, muscleRating, type ProfileFacts, type ReadingFacts } from "./composition.ts";
 import { ageAt, bmi, bodyFatBands, type Sex } from "./reference.ts";
 
 /**
@@ -7,7 +7,8 @@ import { ageAt, bmi, bodyFatBands, type Sex } from "./reference.ts";
  *
  * - Body fat (50 %): healthy range from Gallagher et al. 2000 (sex and age).
  * - BMI (30 %): WHO categories.
- * - Skeletal muscle index (20 %): Janssen et al. 2004 cut points (NHANES III).
+ * - Muscle (20 %): under 60, the fat-free mass index against the ESPEN 2015 cut point; from 60,
+ *   the skeletal muscle index against Janssen et al. 2004 (NHANES III, adults aged 60 or more).
  *
  * The references are published; the weights and the slopes between them are this app's choice,
  * not a clinical standard. A missing part (no impedance) is left out and the rest re-weighted.
@@ -56,8 +57,16 @@ export function bmiPart(bmi: number): number {
   return ramp(bmi, 30, 50, 40, 0);
 }
 
-/** 100 above Janssen's moderate-risk cut point; 50 at the high-risk one; 0 two units below it. */
-export function musclePart(index: number, sex: Sex): number {
+/**
+ * Skeletal muscle index: 100 above Janssen's moderate-risk cut point; 50 at the high-risk one; 0 two
+ * units below it. Fat-free mass index: 100 from the ESPEN cut point; 50 two units below; 0 four below.
+ */
+export function musclePart(index: number, sex: Sex, basis: MuscleBasis = "smi"): number {
+  if (basis === "ffmi") {
+    const cut = FFMI_LOW[sex];
+    if (index >= cut) return 100;
+    return index > cut - 2 ? ramp(index, cut, 100, cut - 2, 50) : ramp(index, cut - 2, 50, cut - 4, 0);
+  }
   const { low, moderate } = MUSCLE_INDEX_CUTOFFS[sex];
   if (index > moderate) return 100;
   if (index > low) return ramp(index, moderate, 100, low, 50);
@@ -77,8 +86,8 @@ export function bodyScore(input: {
   }
   parts.push({ part: "bmi", value: input.bmi, score: bmiPart(input.bmi), weight: WEIGHTS.bmi });
   if (input.composition) {
-    const index = input.composition.skeletalMuscleIndex;
-    parts.push({ part: "muscle", value: index, score: musclePart(index, input.sex), weight: WEIGHTS.muscle });
+    const muscle = muscleRating(input.sex, input.age, input.composition);
+    parts.push({ part: "muscle", value: muscle.value, score: musclePart(muscle.value, input.sex, muscle.basis), weight: WEIGHTS.muscle });
   }
   const total = parts.reduce((sum, p) => sum + p.weight, 0);
   const weighted = parts.map((p) => ({ ...p, weight: p.weight / total }));

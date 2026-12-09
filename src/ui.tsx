@@ -259,7 +259,8 @@ export function RangeBar({
   const { bands, value } = classification;
   const edges = bands.flatMap((b) => [b.min, b.max]).filter((n): n is number => n !== null);
   const span = Math.max(...edges) - Math.min(...edges);
-  const pad = span / Math.max(bands.length - 2, 1);
+  // One cut point alone (two bands) has no span: leave a third of its value on each side.
+  const pad = span > 0 ? span / Math.max(bands.length - 2, 1) : Math.abs(edges[0] ?? 1) * 0.3;
   const lo = Math.min(...edges) - pad;
   const hi = Math.max(...edges) + pad;
   const pct = (n: number) => ((Math.min(Math.max(n, lo), hi) - lo) / (hi - lo)) * 100;

@@ -328,7 +328,7 @@ function BodyCharts({ profile, measurements, goals, mode }: Props & { mode: "tre
           series={paired("ffm.c", "ffm.x")}
           unit={` ${unit}`}
           about={t("about.ffm")}
-          now={na ? tf("now.value", { value: f.weight(na.fatFreeMassKg, unit) }) : null}
+          now={report?.muscleBasis === "ffmi" ? adviceFor("muscleIndex") : na ? tf("now.value", { value: f.weight(na.fatFreeMassKg, unit) }) : null}
           {...plain}
         />
         <TrendChart
@@ -337,7 +337,7 @@ function BodyCharts({ profile, measurements, goals, mode }: Props & { mode: "tre
           series={one("skeletalMuscle", t("skeletalMuscle"))}
           unit={` ${unit}`}
           about={t("about.skeletalMuscle")}
-          now={adviceFor("muscleIndex")}
+          now={report?.muscleBasis === "ffmi" ? (na ? tf("now.value", { value: f.weight(na.skeletalMuscleKg, unit) }) : null) : adviceFor("muscleIndex")}
           {...plain}
         />
         <TrendChart

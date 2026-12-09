@@ -123,6 +123,7 @@ function presentWeighIn(profile: ProfileDto, m: MeasurementDto) {
           leanSoftKg: r1(comp.leanSoftKg),
           skeletalMuscleKg: r1(comp.skeletalMuscleKg),
           skeletalMuscleIndex: r2(comp.skeletalMuscleIndex),
+          fatFreeMassIndex: r2(comp.fatFreeMassIndex),
           bodyWaterPct: r1(comp.bodyWaterPct),
           basalMetabolismKcal: Math.round(comp.bmrKcal),
           proteinPctExperimental: r1(comp.proteinPct),
@@ -160,6 +161,8 @@ function presentReport(profile: ProfileDto, m: MeasurementDto, all: MeasurementD
       toHealthy: r1(i.toHealthy),
       bands: i.bands.map((b) => ({ band: b.key, min: b.min, max: b.max, status: b.status })),
     })),
+    // What "muscleIndex" rates: "ffmi" (fat-free mass index, ESPEN 2015, under 60) or "smi" (Janssen 2004, from 60).
+    muscleRatedWith: report.muscleBasis,
     healthyBodyFatRange: report.fatRange,
     waistUsed: report.waist,
     calicheScore: { score: report.score.score, parts: report.score.parts.map((p) => ({ part: p.part, value: r2(p.value), score: Math.round(p.score), weight: p.weight })) },

@@ -1,4 +1,4 @@
-import { MUSCLE_INDEX_CUTOFFS } from "../shared/composition.ts";
+import { FFMI_LOW, MUSCLE_INDEX_CUTOFFS } from "../shared/composition.ts";
 import type { ReadingReport, ReportItem } from "../shared/report.ts";
 import { CM_PER_IN, type ProfileDto } from "../shared/schemas.ts";
 import { type MessageKey, useI18n } from "./i18n.tsx";
@@ -24,6 +24,7 @@ export function useAdvice(profile: ProfileDto): (item: ReportItem, report: Readi
       obese: f.number(report.fatRange.obese, 0),
       low: f.number(low, 2),
       moderate: f.number(moderate, 2),
+      cut: f.number(FFMI_LOW[profile.sex], 0),
     });
   };
 }
