@@ -235,8 +235,12 @@ export const TARGETS = {
   sleepMin: 7 * 60,
   sleepWeekNights: 5,
   // Deep sleep is usually 13 to 23 % of the night in adults.
-  deepSleepShare: 0.15,
+  deepSleepShare: 0.13,
   unbrokenMin: 6 * 60,
+  // A night without real interruptions, as the sleep score reads it: 20 minutes awake or less
+  // (National Sleep Foundation) and up to 3 of the short awakenings the watch records.
+  unbrokenAwakeMin: 20,
+  unbrokenAwakenings: 3,
   // Going to sleep at a regular time is linked to better health (Windred et al., Sleep 2024).
   regularNights: 5,
   regularWindowMin: 60,
@@ -261,7 +265,7 @@ export interface HealthDayFacts {
   hrvMs: number | null;
   bloodOxygenPct: number | null;
   /** The night that ended this day. */
-  sleep: { asleepMin: number; deepMin: number | null; awakenings: number; start: string } | null;
+  sleep: { asleepMin: number; deepMin: number | null; awakenings: number; awakeMin?: number | null; start: string } | null;
 }
 
 export function levelOf(count: number, levels: readonly number[]): number {
@@ -537,7 +541,14 @@ function healthBadges(input: HealthDayFacts[], timeZone: string, today: number, 
       "sleep-deep",
       (h) => !!h.sleep && h.sleep.deepMin !== null && h.sleep.asleepMin > 0 && h.sleep.deepMin / h.sleep.asleepMin >= TARGETS.deepSleepShare,
     ],
-    ["sleep-unbroken", (h) => !!h.sleep && h.sleep.asleepMin >= TARGETS.unbrokenMin && h.sleep.awakenings === 0],
+    [
+      "sleep-unbroken",
+      (h) =>
+        !!h.sleep &&
+        h.sleep.asleepMin >= TARGETS.unbrokenMin &&
+        h.sleep.awakenings <= TARGETS.unbrokenAwakenings &&
+        (h.sleep.awakeMin ?? 0) <= TARGETS.unbrokenAwakeMin,
+    ],
     ["resting-hr-60", (h) => h.restingHr !== null && h.restingHr < TARGETS.restingHr],
     ["full-day", fullDay],
   ];

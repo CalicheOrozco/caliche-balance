@@ -734,14 +734,24 @@ function useNightLabel() {
   };
 }
 
-/** One factor of the night: its name, what it read, and a check or a warning. */
-function FactorTile({ label, value, good }: { label: string; value: string; good: boolean }) {
+/**
+ * One factor of the night: its name, what it read, and a check or a warning. A null `good` is a
+ * fact the sleep score does not count (stages, efficiency): shown as information only.
+ */
+function FactorTile({ label, value, good }: { label: string; value: string; good: boolean | null }) {
   const { t } = useI18n();
+  const tone = good === null ? "bg-surface text-muted" : good ? "bg-good-soft text-good-text" : "bg-warn-soft text-warn-text";
   return (
     <div className="flex items-center gap-2 rounded-[14px] bg-surface-2 px-3 py-2.5">
-      <span className={`flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-full ${good ? "bg-good-soft text-good-text" : "bg-warn-soft text-warn-text"}`}>
-        {good ? <FiCheck size={12} strokeWidth={3} aria-hidden /> : <FiAlertCircle size={12} strokeWidth={3} aria-hidden />}
-        <span className="sr-only">{good ? t("act.factorGood") : t("act.factorWarn")}</span>
+      <span className={`flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-full ${tone}`}>
+        {good === null ? (
+          <FiInfo size={12} strokeWidth={3} aria-hidden />
+        ) : good ? (
+          <FiCheck size={12} strokeWidth={3} aria-hidden />
+        ) : (
+          <FiAlertCircle size={12} strokeWidth={3} aria-hidden />
+        )}
+        <span className="sr-only">{good === null ? t("act.factorInfo") : good ? t("act.factorGood") : t("act.factorWarn")}</span>
       </span>
       <span className="flex min-w-0 flex-col">
         <span className="text-[11px] font-bold text-muted">{label}</span>
@@ -760,14 +770,20 @@ function SleepFactors({ night, score }: { night: SleepSummary; score: SleepScore
   const deep = x?.deepPct ?? pctOf(night.deepMin);
   const rem = x?.remPct ?? pctOf(night.remMin);
   const h = night.asleepMin / 60;
-  const tiles: { label: string; value: string; good: boolean }[] = [{ label: t("act.factor.duration"), value: hoursText(night.asleepMin), good: h >= 7 && h <= 9 }];
-  // Deep 13 to 23 % and REM 20 to 25 % of the night are usual in adults.
-  if (deep !== null && night.deepMin !== null) tiles.push({ label: t("act.factor.deep"), value: `${f.number(deep, 0)} % · ${hoursText(night.deepMin)}`, good: deep >= 13 });
-  if (rem !== null && night.remMin !== null) tiles.push({ label: t("act.factor.rem"), value: `${f.number(rem, 0)} % · ${hoursText(night.remMin)}`, good: rem >= 20 });
-  // National Sleep Foundation: efficiency of 85 % or more and 20 minutes awake or less are good.
-  if (x?.efficiencyPct != null) tiles.push({ label: t("act.factor.efficiency"), value: `${f.number(x.efficiencyPct, 0)} %`, good: x.efficiencyPct >= 85 });
+  // Check or warning only where the sleep score counts it, with the same lines as the score: 7 to 9
+  // hours, up to 20 minutes awake and 3 short awakenings, within half an hour of the usual bedtime.
+  const tiles: { label: string; value: string; good: boolean | null }[] = [{ label: t("act.factor.duration"), value: hoursText(night.asleepMin), good: h >= 7 && h <= 9 }];
   const awake = x?.awakeMin ?? night.awakeMin;
   if (awake !== null) tiles.push({ label: t("act.factor.awake"), value: hoursText(awake), good: awake <= 20 });
+  tiles.push({
+    label: t("act.factor.awakenings"),
+    value: night.awakenings === 1 ? t("act.awakeningsOne") : tf("act.awakenings", { n: night.awakenings }),
+    good: night.awakenings <= 3,
+  });
+  // Stages and efficiency are information: the score does not count them, as in Apple's.
+  if (deep !== null && night.deepMin !== null) tiles.push({ label: t("act.factor.deep"), value: `${f.number(deep, 0)} % · ${hoursText(night.deepMin)}`, good: null });
+  if (rem !== null && night.remMin !== null) tiles.push({ label: t("act.factor.rem"), value: `${f.number(rem, 0)} % · ${hoursText(night.remMin)}`, good: null });
+  if (x?.efficiencyPct != null) tiles.push({ label: t("act.factor.efficiency"), value: `${f.number(x.efficiencyPct, 0)} %`, good: null });
   if (x?.bedtimeDiffMin != null) {
     const diff = Math.round(x.bedtimeDiffMin);
     tiles.push({

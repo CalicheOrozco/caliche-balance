@@ -27,6 +27,7 @@ export async function achievementsFor(c: Collections, user: UserDoc, now = Date.
           "sleep.asleepMin": 1,
           "sleep.deepMin": 1,
           "sleep.awakenings": 1,
+          "sleep.awakeMin": 1,
           "sleep.start": 1,
         },
       },
@@ -39,7 +40,7 @@ export async function achievementsFor(c: Collections, user: UserDoc, now = Date.
     healthDays: healthDays.map((d) => ({
       date: d.date,
       ...(Object.fromEntries(HEALTH_FACT_KEYS.map((k) => [k, d[k] ?? null])) as Pick<HealthDayFacts, (typeof HEALTH_FACT_KEYS)[number]>),
-      sleep: d.sleep ? { asleepMin: d.sleep.asleepMin, deepMin: d.sleep.deepMin ?? null, awakenings: d.sleep.awakenings ?? 0, start: d.sleep.start } : null,
+      sleep: d.sleep ? { asleepMin: d.sleep.asleepMin, deepMin: d.sleep.deepMin ?? null, awakenings: d.sleep.awakenings ?? 0, awakeMin: d.sleep.awakeMin ?? null, start: d.sleep.start } : null,
     })),
     tapeWaists: tapes.map((m) => ({ measuredAt: m.measuredAt.toISOString(), waistCm: m.waistCm! })),
     timeZone: user.timeZone ?? DEFAULT_TIME_ZONE,

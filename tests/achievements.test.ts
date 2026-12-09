@@ -170,7 +170,7 @@ describe("achievements", () => {
         activeKcal: [600, 450, 500, 1_100, 400, 480, 200][i]!,
         restingHr: 58,
         bloodOxygenPct: 96,
-        sleep: night(`2026-10-${d}`, [430, 425, 450, 425, 300, 480, 420][i]!, { awakenings: i === 2 ? 0 : 1, deepMin: i === 5 ? 50 : 60 }),
+        sleep: night(`2026-10-${d}`, [430, 425, 450, 425, 300, 480, 420][i]!, { awakenings: i === 2 ? 0 : i === 6 ? 2 : 4, awakeMin: i === 3 ? 35 : 10, deepMin: i === 5 ? 50 : 60 }),
       }),
     );
     const a = run([], [], week);
@@ -194,9 +194,11 @@ describe("achievements", () => {
     expect(dates("active-week")).toEqual(["2026-10-17"]);
     // 430, 425, 450, 425 and 480 minutes: the 5th night of 7 hours is the 17th.
     expect(dates("sleep-week")).toEqual(["2026-10-17"]);
-    // Deep sleep 60 of 480 minutes is 12.5 %: not that night.
+    // Deep sleep 50 of 480 minutes is 10.4 %: not that night; 60 of 420 (14.3 %) on the 18th is.
     expect(dates("sleep-deep")).not.toContain("2026-10-17");
-    expect(dates("sleep-unbroken")).toEqual(["2026-10-14"]);
+    expect(dates("sleep-deep")).toContain("2026-10-18");
+    // Up to 3 short awakenings and 20 min awake: the 14th (none) and the 18th (2); the rest have 4.
+    expect(dates("sleep-unbroken")).toEqual(["2026-10-14", "2026-10-18"]);
     // Every night at 23:30: the 5th one is the 16th.
     expect(dates("sleep-regular")).toEqual(["2026-10-16"]);
     expect(dates("resting-hr-60")).toHaveLength(7);
