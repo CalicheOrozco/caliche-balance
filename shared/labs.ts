@@ -496,7 +496,8 @@ export function assess(result: LabResult, person: LabPerson): LabAssessment {
       case "hdl": {
         const low = male ? 40 : 50;
         if (v < low) return by("bad", "hdlLow", "NCEP ATP III / AHA", { low });
-        if (v < 60) return by("warn", "hdlAcceptable", "NCEP ATP III / AHA", { low });
+        // 40 (50 in women) to 59 is normal; only under it is a risk factor (NCEP ATP III).
+        if (v < 60) return by("good", "hdlAcceptable", "NCEP ATP III / AHA", { low });
         return by("good", "hdlProtective", "NCEP ATP III / AHA");
       }
       case "triglycerides":
@@ -509,7 +510,8 @@ export function assess(result: LabResult, person: LabPerson): LabAssessment {
       case "creatinine": {
         const e = Math.round(egfr(v, person));
         if (e >= 90) return by("good", "egfrNormal", "CKD-EPI 2021, KDIGO", { egfr: e });
-        if (e >= 60) return by("warn", "egfrMild", "CKD-EPI 2021, KDIGO", { egfr: e });
+        // KDIGO G2 (60 to 89) is not kidney disease without signs of damage (albumin in urine).
+        if (e >= 60) return by("good", "egfrMild", "CKD-EPI 2021, KDIGO", { egfr: e });
         return by("bad", "egfrLow", "CKD-EPI 2021, KDIGO", { egfr: e });
       }
       case "uricAcid": {

@@ -140,7 +140,8 @@ describe("Claude connector (MCP)", () => {
       ],
     });
     expect(lab.isError).toBe(false);
-    expect(lab.data.counts).toEqual({ good: 2, warn: 2, bad: 0 });
+    // HDL from 40 to 59 is normal (NCEP ATP III), even when the lab marks it.
+    expect(lab.data.counts).toEqual({ good: 3, warn: 1, bad: 0 });
     expect(lab.data.computed.egfrMlMin).toBe(98);
     expect(lab.data.results.find((r: { key: string }) => r.key === "hdl").explanation).toContain("40 mg/dL");
     expect((await agent.get("/api/labs")).body).toHaveLength(1);

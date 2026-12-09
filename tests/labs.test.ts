@@ -92,7 +92,7 @@ describe("assess", () => {
   });
 
   it("uses a lower HDL cutoff for men than for women", () => {
-    expect(assess(result({ key: "hdl", value: 45 }), man)).toMatchObject({ status: "warn", note: "hdlAcceptable" });
+    expect(assess(result({ key: "hdl", value: 45 }), man)).toMatchObject({ status: "good", note: "hdlAcceptable" });
     expect(assess(result({ key: "hdl", value: 45 }), { sex: "female", age: 40 })).toMatchObject({ status: "bad", note: "hdlLow" });
     expect(assess(result({ key: "hdl", value: 62 }), man).status).toBe("good");
   });
@@ -100,7 +100,8 @@ describe("assess", () => {
   it("turns creatinine into eGFR", () => {
     expect(Math.round(egfr(0.9, man))).toBe(111);
     expect(assess(result({ key: "creatinine", value: 0.9 }), man)).toMatchObject({ status: "good", vars: { egfr: 111 } });
-    expect(assess(result({ key: "creatinine", value: 1.3 }), man).status).toBe("warn");
+    // 60 to 89 alone is not kidney disease (KDIGO G2).
+    expect(assess(result({ key: "creatinine", value: 1.3 }), man)).toMatchObject({ status: "good", note: "egfrMild" });
     expect(assess(result({ key: "creatinine", value: 1.6 }), man).status).toBe("bad");
   });
 
