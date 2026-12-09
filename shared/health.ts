@@ -70,6 +70,10 @@ export const HEALTH_METRIC_SPECS = {
   // change against the person's own nights. The Shortcuts name is not confirmed on an iPhone yet:
   // it comes from Health Auto Export (apple_sleeping_wrist_temperature).
   wristTempC: { type: "Sleeping Wrist Temperature", unit: "degC", kind: "mean", min: 30, max: 42, group: "heart" },
+  // The Watch's VO2max estimate (Health's "Cardio Fitness"), in mL/kg/min, from outdoor walks, runs
+  // and hikes; only some days have one. Comes from Health Auto Export (vo2_max); the Shortcuts name
+  // ("VO2 Max", HealthKit's) is not confirmed on an iPhone yet.
+  vo2Max: { type: "VO2 Max", unit: "count", kind: "mean", min: 10, max: 90, group: "heart" },
   environmentalSoundDb: { type: "Environmental Audio Exposure", unit: "dBASPL", kind: "mean", groupByDay: false, days: 2, min: 0, max: 140, group: "body" },
   headphoneAudioDb: { type: "Headphone Audio Exposure", unit: "dBASPL", kind: "mean", groupByDay: false, days: 2, min: 0, max: 140, group: "body" },
 } as const satisfies Record<string, HealthMetricSpec>;

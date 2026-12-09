@@ -4,6 +4,7 @@ import { FiAlertCircle, FiCheck, FiChevronDown, FiChevronRight, FiCopy, FiDownlo
 import { Link } from "react-router";
 import { bodyAlert, MIN_BASELINE, signalsReadiness } from "../shared/bodySignals.ts";
 import { healthTargets, type PersonFacts } from "../shared/healthReference.ts";
+import { typicalVo2maxAt } from "../shared/fitnessAge.ts";
 import { type SleepPart, type SleepScore, sleepScoreOf } from "../shared/sleepScore.ts";
 import {
   type AppleHealthStatus,
@@ -360,6 +361,8 @@ function useMetricFormat() {
         return `${f.number(v, 0)} dB`;
       case "wristTempC":
         return `${f.number(v, 2)} °C`;
+      case "vo2Max":
+        return `${f.number(v, 1)} mL/kg/min`;
       default:
         return f.number(v, 0);
     }
@@ -403,6 +406,8 @@ function HealthInfoModal({
     stepsTo: n(x.steps[1]),
     kcal: n(x.activeDayKcal),
     loss: x.exerciseForLoss ? t("ahInfo.exerciseLoss") : "",
+    typical: n(typicalVo2maxAt(person.age, person.sex), 1),
+    sexLabel: t(person.sex === "male" ? "fitnessAge.man" : "fitnessAge.woman"),
   };
   return (
     <Modal title={metric === "totalKcal" ? t("ahTotalKcal") : t(`ahMetric.${metric}` as MessageKey)} onClose={onClose}>
@@ -424,7 +429,7 @@ const KEY_METRICS: HealthMetric[] = ["steps", "exerciseMin", "standMin", "distan
 const GROUPS: { key: "activity" | "energy" | "heart" | "body"; metrics: HealthMetric[] }[] = [
   { key: "activity", metrics: ["steps", "distanceKm", "flightsClimbed", "exerciseMin", "standMin", "walkingSpeedKmh", "stepLengthCm", "walkingAsymmetryPct", "stairSpeedUpMs", "stairSpeedDownMs"] },
   { key: "energy", metrics: ["activeKcal", "restingKcal"] },
-  { key: "heart", metrics: ["restingHr", "hrvMs", "walkingHr", "respiratoryRate", "bloodOxygenPct", "wristTempC"] },
+  { key: "heart", metrics: ["restingHr", "hrvMs", "walkingHr", "respiratoryRate", "bloodOxygenPct", "wristTempC", "vo2Max"] },
   { key: "body", metrics: ["bodyFatPct", "bmi", "environmentalSoundDb", "headphoneAudioDb"] },
 ];
 

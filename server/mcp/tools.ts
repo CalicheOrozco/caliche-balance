@@ -5,6 +5,7 @@ import { z } from "zod";
 import { localDay } from "../../shared/achievements.ts";
 import { ADVICE_TOPICS } from "../../shared/advice.ts";
 import { metabolicAge } from "../../shared/bodyAge.ts";
+import { fitnessAge, typicalVo2maxAt } from "../../shared/fitnessAge.ts";
 import { mondayOf, recipeInputSchema, shoppingList } from "../../shared/diet.ts";
 import { foodTotals, MEALS, portionItemSchema } from "../../shared/food.ts";
 import { dayTotals, exerciseInputSchema, itemKcal, itemMinutes, MUSCLES, workoutExerciseSchema, zoneOf } from "../../shared/gym.ts";
@@ -477,7 +478,7 @@ export function registerTools(server: McpServer, auth: AuthInfo | undefined, col
     {
       title: "Body summary",
       description:
-        "Where the person stands today: the latest weigh-in with its full report (body fat, BMI, muscle and waist rated with North American ranges, Caliche score, metabolic age), the latest tape and caliper measures with the US Navy and caliper body fat next to the scale's, real weight (smoothed trend) and weekly pace, healthy weight range, and averages of the last 30 and 90 days against the periods before them.",
+        "Where the person stands today: the latest weigh-in with its full report (body fat, BMI, muscle and waist rated with North American ranges, Caliche score, metabolic age), the latest tape and caliper measures with the US Navy and caliper body fat next to the scale's, real weight (smoothed trend) and weekly pace, healthy weight range, averages of the last 30 and 90 days against the periods before them, and the fitness age from the Apple Watch's latest VO2max (FRIEND registry medians).",
       inputSchema: {},
       annotations: READ,
     },
@@ -488,6 +489,9 @@ export function registerTools(server: McpServer, auth: AuthInfo | undefined, col
       const trend = trendNow(weightTrend(measurements));
       const now = Date.now();
       const tape = await bodyMeasuresOf(ctx);
+      const vo2 = await ctx.c.healthDays.find({ userId: ctx.user._id, vo2Max: { $ne: null } }).sort({ date: -1 }).limit(1).next();
+      const realAge = ageAt(new Date(`${ctx.profile.birthDate}T00:00:00Z`), new Date());
+      const fitness = typeof vo2?.vo2Max === "number" ? fitnessAge(vo2.vo2Max, ctx.profile.sex) : null;
       return {
         latestWeighIn: presentWeighIn(ctx.profile, measurements[0]!),
         latestFullWeighInReport: presentReport(ctx.profile, full, measurements, ctx.user.timeZone ?? DEFAULT_TIME_ZONE, tape),
@@ -495,6 +499,15 @@ export function registerTools(server: McpServer, auth: AuthInfo | undefined, col
         realWeight: trend ? { trendKg: r2(trend.trendKg), perWeekKg: r2(trend.perWeekKg) } : null,
         last30Days: periodReport(ctx.profile, measurements, 30, now),
         last90Days: periodReport(ctx.profile, measurements, 90, now),
+        fitnessAge:
+          fitness && vo2
+            ? {
+                age: fitness.kind === "age" ? fitness.age : fitness.kind === "over" ? `${fitness.age}+` : `<${fitness.age}`,
+                vo2maxMlKgMin: vo2.vo2Max,
+                measuredOn: vo2.date,
+                typicalAtYourAge: r1(typicalVo2maxAt(realAge, ctx.profile.sex)),
+              }
+            : null,
       };
     },
   );

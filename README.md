@@ -127,6 +127,19 @@ Las dos se muestran junto al % de la báscula, para comparar, sin reemplazarlo.
 
 Una persona típica obtiene exactamente su edad. Es sensible (unos 4 años por cada kilo de grasa arriba o abajo de lo típico), así que se muestra entre 18 y 80 años. Antes se usaba la "edad de tu grasa" (la edad cuya mediana iguala tu % de grasa), pero esa mediana deja de subir en unos 30.7 % en hombres, y con más grasa solo podía decir "70 o más".
 
+Solo se calcula con la grasa recalculada (la ecuación de pie a pie, calibrada contra DXA como las medianas de NHANES); en una pesada sin impedancia, con el % de Xiaomi, no se muestra.
+
+### Edad de condición física
+
+`shared/fitnessAge.ts`. La edad a la que una persona típica de tu sexo tiene tu VO2máx, el que estima el Apple Watch en caminatas, carreras o senderismo al aire libre (Salud lo llama "Capacidad cardiorrespiratoria"). Usa las medianas en caminadora del registro FRIEND (Kaminsky, Arena y Myers, Mayo Clin Proc 2015, tabla 3, comprobadas contra la copia de PMC), puestas a la mitad de cada década (20 a 29 en 25 años), con una línea recta entre ellas y la primera y la última década prolongadas, entre 20 y 80 años:
+
+| Edad | 20-29 | 30-39 | 40-49 | 50-59 | 60-69 | 70-79 |
+|---|---|---|---|---|---|---|
+| Hombres | 48.0 | 42.4 | 37.8 | 32.6 | 28.2 | 24.4 |
+| Mujeres | 37.6 | 30.2 | 26.7 | 23.4 | 20.0 | 18.3 |
+
+La edad metabólica mira tu grasa; esta, tu corazón y tus pulmones. Se ve en Cuerpo con Apple Salud conectada y llega a Claude en `get_body_summary`. El VO2máx llega con Health Auto Export (`vo2_max`); el nombre para el Atajo (`VO2 Max`) no está comprobado en un iPhone.
+
 No existe una tabla oficial única para todo el continente; estas son las referencias más usadas en la región. Caliche Balance es una herramienta personal, no un dispositivo médico.
 
 ## Tecnologías
@@ -300,6 +313,7 @@ Una alerta temprana de que el cuerpo podría estar peleando contra algo (`shared
 - Se ve en Inicio y en Actividad mientras dura (solo noches de los últimos 2 días), con cada señal contra tu normal; avisa con una notificación **una vez por episodio** (`users.bodyAlertSince`), que se apaga en Ajustes > Notificaciones > Señales del cuerpo. Claude la lee con `get_body_signals`.
 - No es un diagnóstico: el alcohol, dormir poco, cenar tarde, un entrenamiento fuerte o el estrés provocan lo mismo. Anotar los síntomas en Salud cuando te sientes mal es lo que permite ver si acierta.
 - La temperatura de muñeca (`wristTempC`) llega con Health Auto Export (`apple_sleeping_wrist_temperature`); el nombre para el Atajo (`Sleeping Wrist Temperature`) no está comprobado en un iPhone.
+- El VO2máx (`vo2Max`) llega con Health Auto Export (`vo2_max`); el nombre para el Atajo (`VO2 Max`) no está comprobado en un iPhone.
 
 ## Notificaciones
 

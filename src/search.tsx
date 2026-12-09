@@ -66,6 +66,7 @@ const HEALTH_WORDS: Partial<Record<string, string>> = {
   bloodOxygenPct: "oxigeno spo2 saturacion",
   respiratoryRate: "respiracion breathing",
   wristTempC: "temperatura temperature fiebre fever muñeca wrist",
+  vo2Max: "vo2 vo2max condicion fisica cardio fitness edad oxigeno oxygen",
 };
 
 function staticEntries(lang: "es" | "en"): SearchEntry[] {

@@ -9,7 +9,9 @@ import { ageAt, type Band, healthyWeightRange, type Status } from "../../shared/
 import { partOfDay, type ReadingReport, type ReportItem, readingReport } from "../../shared/report.ts";
 import { CM_PER_IN, fromKilograms, type MeasurementDto, type ProfileDto } from "../../shared/schemas.ts";
 import { tapeWaists } from "../../shared/bodyMeasures.ts";
-import { useBodyMeasures } from "../api.ts";
+import { fitnessAge, latestVo2max, typicalVo2maxAt } from "../../shared/fitnessAge.ts";
+import { useBodyMeasures, useMe } from "../api.ts";
+import { useHealthDays } from "../appleHealth.tsx";
 import { type MessageKey, useI18n } from "../i18n.tsx";
 import { MeasuresCard } from "./Measures.tsx";
 import { Avatar, Callout, Card, IconButton, PageHeader, Rings, SectionHeader, STATUS_SOFT, TabPills, useFormat } from "../ui.tsx";
@@ -503,6 +505,47 @@ export function BodyPage({ profile, measurements }: { profile: ProfileDto; measu
           <FiChevronRight size={18} strokeWidth={2.4} className="shrink-0 text-muted" aria-hidden />
         </Link>
       )}
+
+      <FitnessAgeCard profile={profile} realAge={realAge} />
     </div>
+  );
+}
+
+/** Fitness age from the Watch's VO2max, next to the metabolic age; only with Apple Health connected. */
+function FitnessAgeCard({ profile, realAge }: { profile: ProfileDto; realAge: number }) {
+  const { t, tf } = useI18n();
+  const f = useFormat();
+  const connected = useMe().data?.appleHealth != null;
+  const latest = latestVo2max(useHealthDays(connected).data ?? []);
+  if (!connected) return null;
+  const age = latest ? fitnessAge(latest.value, profile.sex) : null;
+  const value = !age ? null : age.kind === "over" ? tf("bodyAgeOver", { age: age.age }) : age.kind === "under" ? tf("bodyAgeUnder", { age: age.age }) : tf("bodyAgeYears", { age: age.age });
+  return (
+    <Link to="/actividad" className="flex flex-col gap-2 rounded-3xl border border-line bg-surface p-4 text-ink shadow-card">
+      <span className="flex items-center gap-3.5">
+        <span
+          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-[17px] font-extrabold ${
+            !age ? "bg-surface-2 text-muted" : age.age > realAge ? "bg-warn-soft text-warn-text" : "bg-good-soft text-good-text"
+          }`}
+        >
+          {age ? age.age : "?"}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-[15px] font-extrabold">{value ? tf("fitnessAge.title", { value }) : t("fitnessAge.none")}</span>
+          <span className="text-[13px] font-semibold text-muted">
+            {latest
+              ? tf("fitnessAge.sub", {
+                  age: realAge,
+                  vo2: f.number(latest.value, 1),
+                  date: f.date(`${latest.date}T12:00:00`),
+                  typical: f.number(typicalVo2maxAt(realAge, profile.sex), 1),
+                })
+              : t("fitnessAge.noneSub")}
+          </span>
+        </span>
+        <FiChevronRight size={18} strokeWidth={2.4} className="shrink-0 text-muted" aria-hidden />
+      </span>
+      {latest && <span className="text-xs font-semibold text-muted">{t("fitnessAge.about")}</span>}
+    </Link>
   );
 }

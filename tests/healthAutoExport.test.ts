@@ -50,6 +50,12 @@ describe("Health Auto Export", () => {
     ]);
   });
 
+  it("reads the Watch's VO2max (Cardio Fitness)", () => {
+    const { days, problems } = read({ metrics: [{ name: "vo2_max", units: "ml/(kg·min)", data: [{ qty: 38.6, date: "2026-11-26 18:30:00 -0400" }] }] });
+    expect(problems).toEqual([]);
+    expect(days.map((d) => ({ date: d.date, ...d.values }))).toEqual([{ date: "2026-11-26", vo2Max: 38.6 }]);
+  });
+
   it("files the night by its stages on the day you woke up", () => {
     const seg = (s: string, e: string, value: string) => ({ startDate: s, endDate: e, qty: 1, value, source: "Watch" });
     const { days } = read({
