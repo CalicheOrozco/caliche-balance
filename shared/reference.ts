@@ -17,7 +17,7 @@ export type SourceId =
   | "ace"
   | "mifflin-st-jeor"
   | "jaffrin-2011"
-  | "sun-2003"
+  | "wang-1999"
   | "janssen"
   | "katch-mcardle";
 

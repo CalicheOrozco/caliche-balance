@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { effectiveBodyFat, recalculate, xiaomiComparable } from "../shared/composition.ts";
 
-describe("recalculate (Bousbiat/Jaffrin 2011, Sun 2003, Janssen 2000/2004, Mifflin-St Jeor)", () => {
+describe("recalculate (Bousbiat/Jaffrin 2011, Wang 1999, Janssen 2000/2004, Mifflin-St Jeor)", () => {
   it("reproduces the published equations for a man", () => {
     // 185 cm, 99.55 kg, 495 ohm, 28 years: Ht²/R = 34225 / 495 = 69.1414
     const c = recalculate({ sex: "male", heightCm: 185, age: 28, weightKg: 99.55, impedance: 495 })!;
     const index = 34225 / 495;
     // Foot-to-foot fat-free mass, men (Jaffrin and Bousbiat 2014, eq. 13).
     expect(c.fatFreeMassKg).toBeCloseTo(0.528 * index + 0.306 * 99.55 - 0.0698 * 28 + 0.0353 * 495 - 12.6, 6);
-    expect(c.bodyWaterL).toBeCloseTo(1.203 + 0.449 * index + 0.176 * 99.55, 6);
+    // Water is 73.2 % of that fat-free mass (Wang 1999), not a hand-to-foot equation.
+    expect(c.bodyWaterL).toBeCloseTo(0.732 * c.fatFreeMassKg, 6);
     expect(c.skeletalMuscleKg).toBeCloseTo(0.401 * index + 3.825 - 0.071 * 28 + 5.102, 6);
     expect(c.bmrKcal).toBeCloseTo(10 * 99.55 + 6.25 * 185 - 5 * 28 + 5, 6);
     expect(c.muscleClass).toBeNull(); // the cut points were derived at 60+
@@ -18,7 +19,7 @@ describe("recalculate (Bousbiat/Jaffrin 2011, Sun 2003, Janssen 2000/2004, Miffl
     const c = recalculate({ sex: "female", heightCm: 162, age: 65, weightKg: 61, impedance: 560 })!;
     const index = (162 * 162) / 560;
     expect(c.fatFreeMassKg).toBeCloseTo(0.354 * index + 0.229 * 61 - 0.043 * 65 + 0.0177 * 560 + 1.91, 6);
-    expect(c.bodyWaterL).toBeCloseTo(3.747 + 0.45 * index + 0.113 * 61, 6);
+    expect(c.bodyWaterL).toBeCloseTo(0.732 * c.fatFreeMassKg, 6);
     expect(c.skeletalMuscleKg).toBeCloseTo(0.401 * index - 0.071 * 65 + 5.102, 6);
     expect(c.muscleClass).toBe("normal");
   });
@@ -73,6 +74,6 @@ describe("protein and lean soft mass (experimental)", () => {
     const c = recalculate({ sex: "male", heightCm: 185, age: 28, weightKg: 99.55, impedance: 495 })!;
     expect(c.leanSoftKg).toBeCloseTo(c.fatFreeMassKg * 0.935, 6);
     expect(c.proteinKg).toBeCloseTo(c.fatFreeMassKg - c.bodyWaterL - 0.065 * c.fatFreeMassKg, 6);
-    expect(c.proteinPct).toBeCloseTo(15.65, 1);
+    expect(c.proteinKg).toBeCloseTo(c.fatFreeMassKg * 0.203, 6);
   });
 });

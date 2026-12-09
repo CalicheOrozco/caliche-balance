@@ -11,13 +11,12 @@ import { ageAt, basalMetabolicRate, type Band, type Sex } from "./reference.ts";
  *   the way this scale measures, against DXA in 127 men and 129 women aged 20 to 74 (France), and
  *   validated in a separate group (mean difference with DXA 0.06 kg in men, 0.05 kg in women).
  *   Height in cm: with the male cohort's means (177 cm, 467 ohm, 81.47 kg, 45.7 years) it gives
- *   61.05 kg against 61.02 kg by DXA. Sun 2003 (below) was used before, but it was built with
+ *   61.05 kg against 61.02 kg by DXA. Sun 2003 was used before, but it was built with
  *   hand-to-foot resistance and overestimated fat with this scale.
- * - Total body water: Sun SS, Chumlea WC, Heymsfield SB, et al. Development of
- *   bioelectrical impedance analysis prediction equations for body composition with the use of a
- *   multicomponent model for use in epidemiologic surveys. Am J Clin Nutr 2003;77:331-40.
- *   The NHANES III equations: 734 men and 1,095 women, 12 to 94 years, white and African American
- *   US adults; coefficients as tabulated in Kyle UG et al., ESPEN BIA part I, Clin Nutr 2004.
+ * - Total body water: 73.2 % of the fat-free mass, the hydration of lean tissue in adults (Wang Z,
+ *   Deurenberg P, Wang W, et al. Hydration of fat-free body mass: review and critique of a classic
+ *   body-composition constant. Am J Clin Nutr 1999;69:833-41). It follows the foot-to-foot fat-free
+ *   mass above. Sun 2003 (NHANES III) was used before, but it was built with hand-to-foot resistance.
  * - Skeletal muscle mass: Janssen I, Heymsfield SB, Baumgartner RN, Ross R. Estimation of skeletal
  *   muscle mass by bioelectrical impedance analysis. J Appl Physiol 2000;89:465-71 (MRI reference,
  *   388 adults, 18 to 86 years, multiethnic).
@@ -28,7 +27,8 @@ import { ageAt, basalMetabolicRate, type Band, type Sex } from "./reference.ts";
  *   that skews fat-free mass cannot skew it too (Katch-McArdle from that fat-free mass did).
  * - Protein and lean soft mass (experimental): fat-free mass is water, protein and minerals; minerals
  *   taken as 6.5 % of it, after ICRP Reference Man as cited by Heymsfield SB et al., J Endocr Soc
- *   2024;8:bvae164. Protein is what remains after water and minerals, so errors add up.
+ *   2024;8:bvae164. Protein is what remains after water and minerals: a fixed share of the fat-free
+ *   mass, so it moves with it and says nothing the fat-free mass does not.
  *
  * Limitation: water and skeletal muscle still come from hand-to-foot equations, and no equation was
  * validated with this exact scale or in Mexican adults; results are estimates for following a trend.
@@ -69,6 +69,9 @@ export const MINERAL_FRACTION_OF_FFM = 0.065;
 const MIN_IMPEDANCE = 200;
 const MAX_IMPEDANCE = 1000;
 export const MIN_COMPOSITION_AGE = 18;
+/** Share of fat-free mass that is water in adults (Wang et al. 1999). */
+export const WATER_FRACTION_OF_FFM = 0.732;
+
 
 /** Janssen 2004 skeletal muscle index cut points (kg/m²): high risk at or below low, moderate risk up to moderate. */
 export const MUSCLE_INDEX_CUTOFFS: Record<Sex, { low: number; moderate: number }> = {
@@ -98,7 +101,6 @@ export function recalculate(input: CompositionInput): Composition | null {
   const fatFreeMassKg = male
     ? 0.528 * index + 0.306 * weightKg - 0.0698 * age + 0.0353 * r - 12.6
     : 0.354 * index + 0.229 * weightKg - 0.043 * age + 0.0177 * r + 1.91;
-  const bodyWaterL = male ? 1.203 + 0.449 * index + 0.176 * weightKg : 3.747 + 0.45 * index + 0.113 * weightKg;
   const skeletalMuscleKg = 0.401 * index + (male ? 3.825 : 0) - 0.071 * age + 5.102;
 
   // A fat-free mass at or above body weight means the inputs do not describe this person.
@@ -113,13 +115,11 @@ export function recalculate(input: CompositionInput): Composition | null {
           .key as NonNullable<Composition["muscleClass"]>);
 
   const mineralKg = MINERAL_FRACTION_OF_FFM * fatFreeMassKg;
-  const protein = fatFreeMassKg - bodyWaterL - mineralKg; // 1 L of body water is about 1 kg
-  // Protein below ~5 % of weight means the water and fat-free estimates disagree too much to use.
-  const proteinKg = protein / weightKg >= 0.05 ? protein : null;
+  const proteinKg = fatFreeMassKg - bodyWaterL - mineralKg;
 
   return {
     proteinKg,
-    proteinPct: proteinKg === null ? null : (proteinKg / weightKg) * 100,
+    proteinPct: (proteinKg / weightKg) * 100,
     leanSoftKg: fatFreeMassKg - mineralKg,
     fatFreeMassKg,
     fatMassKg: weightKg - fatFreeMassKg,
@@ -133,6 +133,7 @@ export function recalculate(input: CompositionInput): Composition | null {
   };
 }
 
+  const bodyWaterL = WATER_FRACTION_OF_FFM * fatFreeMassKg; // 1 L of body water is about 1 kg
 /**
  * The body fat the app uses everywhere (classification, goals, charts): the North American
  * recalculation when the reading has impedance, otherwise the value the scale or the person gave.

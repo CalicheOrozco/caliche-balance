@@ -615,7 +615,7 @@ export function MePage({ profile, measurements, goals }: { profile: ProfileDto; 
   );
   const sources: SourceId[] = ["who-bmi", ...(compare ? (["who-asian-bmi"] as const) : []), ...(na ? [] : (["mifflin-st-jeor"] as const))];
   if (result.bodyFat) sources.splice(1, 0, "gallagher-2000", "ace");
-  if (na) sources.splice(1, 0, "jaffrin-2011", "sun-2003", "janssen", "mifflin-st-jeor");
+  if (na) sources.splice(1, 0, "jaffrin-2011", "wang-1999", "janssen", "mifflin-st-jeor");
   const v = (n: number | null | undefined) => n !== null && n !== undefined;
   const xiaomi = comp
     ? [

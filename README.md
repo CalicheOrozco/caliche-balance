@@ -57,14 +57,14 @@ La báscula solo mide peso e **impedancia**; todo lo demás lo calcula Zepp Life
 | Medida | Ecuación | Población |
 |---|---|---|
 | % de grasa, masa libre de grasa, masa grasa | Bousbiat, Jaffrin y Dongmo, Med Biol Eng Comput 2011; coeficientes de Jaffrin y Bousbiat, J Healthc Eng 2014, ecuaciones 12 y 13 ("L2"). Hecha para resistencia **de pie a pie**, como mide la báscula | 127 hombres y 129 mujeres de 20 a 74 años (Francia), contra DXA; validada en un grupo aparte |
-| Agua corporal | Sun y col., Am J Clin Nutr 2003 (ecuaciones NHANES III) | 734 hombres y 1,095 mujeres de EE. UU. (blancos y afroamericanos), 12 a 94 años |
+| Agua corporal | 73.2 % de la masa libre de grasa (Wang y col., Am J Clin Nutr 1999), así sale de la ecuación de pie a pie | Hidratación del tejido magro en adultos, constante en distintas edades y poblaciones |
 | Músculo esquelético | Janssen y col., J Appl Physiol 2000 | 388 adultos, 18 a 86 años, medidos con resonancia magnética |
 | Índice de músculo (kg/m²) y su clasificación | Janssen y col., Am J Epidemiol 2004 | NHANES III, 4,449 adultos de 60 años o más (por eso solo se clasifica desde los 60) |
 | Metabolismo basal | Mifflin-St Jeor (peso, estatura, edad y sexo); no depende de la impedancia | Recomendada por la Academia de Nutrición y Dietética de EE. UU. |
 | Masa magra sin minerales | Masa libre de grasa menos minerales (6.5 % de la masa libre de grasa, Hombre de Referencia ICRP; Heymsfield y col., J Endocr Soc 2024) | |
-| Proteína (experimental) | Masa libre de grasa menos agua menos minerales | Resta de dos estimaciones: el error se acumula |
+| Proteína (experimental) | Masa libre de grasa menos agua menos minerales | Con el agua fija en 73.2 %, es una parte fija de la masa libre de grasa (20.3 %): se mueve con ella |
 
-Los coeficientes de Sun se verificaron contra la tabla de ecuaciones de ESPEN (Kyle y col., Clin Nutr 2004). Los de Bousbiat/Jaffrin se comprobaron con las medias de su cohorte masculina (177 cm, 467 Ω, 81.47 kg, 45.7 años): dan 61.05 kg de masa libre de grasa contra 61.02 kg por DXA, con la estatura en cm. Antes la grasa usaba Sun 2003, pero esa ecuación se hizo con resistencia de mano a pie y con esta báscula sobrestimaba la grasa (unos 2 puntos).
+Los de Bousbiat/Jaffrin se comprobaron con las medias de su cohorte masculina (177 cm, 467 Ω, 81.47 kg, 45.7 años): dan 61.05 kg de masa libre de grasa contra 61.02 kg por DXA, con la estatura en cm. Antes la grasa usaba Sun 2003, pero esa ecuación se hizo con resistencia de mano a pie y con esta báscula sobrestimaba la grasa (unos 2 puntos).
 
 - **El % de grasa que usa toda la app** (clasificación, metas, gráficas) es el recalculado cuando la pesada tiene impedancia; si no la tiene (por ejemplo, una medición agregada a mano), se usa el valor de Xiaomi. Inicio dice cuál se usó y muestra el de Xiaomi como comparación.
 - **Limitaciones:** la ecuación de grasa es de pie a pie pero se hizo con otra báscula (Tefal) y en población francesa; no hay una ecuación de pie a pie validada en población mexicana ni norteamericana con coeficientes publicados. El agua y el músculo esquelético siguen con ecuaciones de mano a pie, más aproximadas con esta báscula. Los resultados son estimaciones para seguir tendencias, no un diagnóstico.
